@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Steppe Recon Plotter</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f2e8d2;
+      --parchment-dark: #e2d3b4;
+      --parchment-panel: rgba(246, 238, 219, 0.94);
+      --ink: #2b2318;
+      --ink-muted: #5f513d;
+      --ink-border: rgba(74, 58, 38, 0.34);
+      --accent-ally: #245c6b;
+      --accent-ally-light: #357d90;
+      --accent-enemy: #a63d2d;
+      --accent-gold: #a57220;
+      --accent-green: #3c6e47;
+      --shadow-soft: 0 8px 24px rgba(34, 24, 12, 0.18);
+      --font-serif: 'Spectral', Georgia, serif;
+      --font-mono: 'SpaceMono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #dfd1b3;
+      color: var(--ink);
+      font-family: var(--font-serif);
+      user-select: none;
+    }
+
+    #map-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Overlay container */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--parchment-panel);
+      border: 1.5px solid var(--ink-border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 8px rgba(34, 24, 12, 0.1);
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .hud-pill .label {
+      color: var(--ink-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-family: var(--font-mono);
+    }
+
+    .hud-pill .val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .hud-pill .val.good { color: var(--accent-green); }
+    .hud-pill .val.warn { color: var(--accent-gold); }
+    .hud-pill .val.danger { color: var(--accent-enemy); }
+
+    .icon-btn {
+      background: var(--parchment-panel);
+      border: 1.5px solid var(--ink-border);
+      border-radius: 6px;
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 12px;
+      min-height: 38px;
+      min-width: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.12s, transform 0.08s;
+      box-shadow: 0 2px 6px rgba(34, 24, 12, 0.1);
+    }
+
+    .icon-btn:hover { background: #fff8e7; }
+    .icon-btn:active { transform: translateY(1px); }
+
+    /* Middle workspace layout */
+    #mid-area {
+      flex: 1;
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-start;
+      margin-top: 8px;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Command Panel (Desktop/Landscape right dock) */
+    #command-panel {
+      width: 288px;
+      max-height: calc(100dvh - 88px);
+      overflow-y: auto;
+      background: var(--parchment-panel);
+      border: 1.5px solid var(--ink-border);
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-section-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin: 0 0 4px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .unit-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .unit-tab {
+      background: rgba(255, 250, 238, 0.7);
+      border: 1.5px solid var(--ink-border);
+      border-radius: 5px;
+      padding: 6px 4px;
+      min-height: 44px;
+      cursor: pointer;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.12s;
+    }
+
+    .unit-tab.active {
+      background: var(--accent-ally);
+      color: #fdf8eb;
+      border-color: var(--accent-ally);
+    }
+
+    .unit-tab .coord {
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .unit-stats {
+      background: rgba(226, 211, 180, 0.45);
+      border: 1px solid rgba(74, 58, 38, 0.2);
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .unit-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .unit-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .lag-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(60, 110, 71, 0.15);
+      color: var(--accent-green);
+    }
+
+    .lag-badge.lag-1 {
+      background: rgba(165, 114, 32, 0.18);
+      color: #8c5c0e;
+    }
+
+    .lag-badge.lag-2 {
+      background: rgba(166, 61, 45, 0.18);
+      color: var(--accent-enemy);
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .bar-label {
+      width: 56px;
+      color: var(--ink-muted);
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 8px;
+      background: rgba(43, 35, 24, 0.14);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.2s ease;
+    }
+
+    .bar-fill.str { background: var(--accent-ally); }
+    .bar-fill.sup { background: var(--accent-green); }
+    .bar-fill.low { background: var(--accent-enemy); }
+
+    .bar-val {
+      width: 34px;
+      text-align: right;
+      font-weight: 700;
+    }
+
+    .order-status {
+      font-size: 12px;
+      color: var(--ink-muted);
+      border-top: 1px dashed var(--ink-border);
+      padding-top: 5px;
+      line-height: 1.3;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .action-btn {
+      background: #fbf5e6;
+      border: 1.5px solid var(--ink-border);
+      border-radius: 6px;
+      padding: 8px 6px;
+      min-height: 44px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.12s;
+    }
+
+    .action-btn small {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .action-btn:hover:not(:disabled) {
+      background: #fffdf5;
+      border-color: var(--accent-ally);
+    }
+
+    .action-btn.active {
+      background: var(--accent-ally);
+      color: #fff;
+      border-color: var(--accent-ally);
+    }
+
+    .action-btn.active small {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .primary-btn {
+      background: var(--accent-ally);
+      color: #fdf8eb;
+      border: 2px solid #19424d;
+      border-radius: 6px;
+      padding: 11px 16px;
+      min-height: 46px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      width: 100%;
+      box-shadow: 0 3px 10px rgba(25, 66, 77, 0.25);
+      transition: background 0.12s, transform 0.08s;
+    }
+
+    .primary-btn:hover { background: var(--accent-ally-light); }
+    .primary-btn:active { transform: translateY(1px); }
+
+    .log-box {
+      background: rgba(43, 35, 24, 0.06);
+      border-radius: 5px;
+      padding: 7px 8px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--ink);
+      max-height: 92px;
+      overflow-y: auto;
+    }
+
+    .log-entry {
+      margin-bottom: 4px;
+      padding-bottom: 4px;
+      border-bottom: 1px dotted rgba(74, 58, 38, 0.2);
+    }
+
+    .log-entry:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at center, rgba(242, 232, 210, 0.65) 0%, rgba(43, 35, 24, 0.48) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+    }
+
+    .title-card {
+      background: var(--parchment-panel);
+      border: 2px solid var(--ink-border);
+      border-radius: 10px;
+      padding: 28px 30px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 18px 48px rgba(25, 18, 10, 0.34);
+      text-align: center;
+    }
+
+    .title-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent-ally);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .title-card h1 {
+      margin: 0 0 8px 0;
+      font-size: clamp(28px, 5vw, 40px);
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    .title-desc {
+      margin: 0 0 18px 0;
+      font-size: 15px;
+      line-height: 1.48;
+      color: var(--ink-muted);
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .pillar {
+      background: rgba(226, 211, 180, 0.55);
+      border: 1px solid var(--ink-border);
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .pillar strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-ally);
+      margin-bottom: 2px;
+    }
+
+    .title-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .tutorial-toggle {
+      font-size: 13px;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* Interactive Tutorial Banner */
+    #tutorial-card {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: max(16px, env(safe-area-inset-left));
+      max-width: 420px;
+      width: calc(100vw - 328px);
+      background: #fffaf0;
+      border: 2px solid var(--accent-ally);
+      border-radius: 8px;
+      padding: 14px 16px;
+      box-shadow: 0 10px 28px rgba(25, 18, 10, 0.25);
+      z-index: 25;
+      pointer-events: auto;
+    }
+
+    .tut-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .tut-step {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-ally);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .tut-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0 0 6px 0;
+    }
+
+    .tut-body {
+      font-size: 14px;
+      line-height: 1.42;
+      color: var(--ink);
+      margin: 0 0 10px 0;
+    }
+
+    .tut-tip {
+      font-size: 12px;
+      background: rgba(36, 92, 107, 0.1);
+      border-left: 3px solid var(--accent-ally);
+      padding: 6px 8px;
+      margin-bottom: 10px;
+      color: var(--ink);
+    }
+
+    .tut-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Modals (Concept Explanation, Glossary, End Game) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(28, 21, 13, 0.56);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: var(--parchment);
+      border: 2px solid var(--ink-border);
+      border-radius: 10px;
+      padding: 22px 24px;
+      max-width: 500px;
+      width: 100%;
+      max-height: 85dvh;
+      overflow-y: auto;
+      box-shadow: 0 18px 44px rgba(15, 10, 5, 0.35);
+    }
+
+    .modal-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-ally);
+      margin-bottom: 4px;
+    }
+
+    .modal-card h2 {
+      margin: 0 0 10px 0;
+      font-size: 22px;
+      line-height: 1.2;
+    }
+
+    .modal-card p {
+      margin: 0 0 12px 0;
+      font-size: 15px;
+      line-height: 1.48;
+    }
+
+    .realworld-box {
+      background: rgba(60, 110, 71, 0.11);
+      border: 1px solid rgba(60, 110, 71, 0.35);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.42;
+    }
+
+    .realworld-box strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--accent-green);
+      margin-bottom: 3px;
+    }
+
+    .glossary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .glossary-item {
+      background: rgba(255, 250, 238, 0.8);
+      border: 1px solid var(--ink-border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .glossary-item h4 {
+      margin: 0 0 4px 0;
+      font-size: 15px;
+      color: var(--accent-ally);
+    }
+
+    .glossary-item p {
+      margin: 0 0 4px 0;
+      font-size: 13px;
+    }
+
+    .glossary-item .rw {
+      font-size: 12px;
+      color: var(--accent-green);
+      font-family: var(--font-mono);
+    }
+
+    .debrief-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .debrief-stat {
+      background: rgba(226, 211, 180, 0.5);
+      border: 1px solid var(--ink-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .debrief-stat .k {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .debrief-stat .v {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Mobile / Narrow Portrait Responsive Layout */
+    @media (max-width: 760px) {
+      #top-hud {
+        padding-left: 44px; /* keep clear of top-left host Play menu */
+      }
+      .hud-pill {
+        padding: 4px 7px;
+        font-size: 12px;
+      }
+      .hud-pill .val { font-size: 12px; }
+      #mid-area {
+        align-items: flex-end;
+        justify-content: center;
+      }
+      #command-panel {
+        width: 100%;
+        max-height: 44dvh;
+        padding: 9px 10px;
+        gap: 7px;
+      }
+      .action-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .action-btn {
+        min-height: 44px;
+        padding: 6px 4px;
+        font-size: 11px;
+      }
+      .action-btn small { display: none; }
+      .log-box { display: none; }
+      #tutorial-card {
+        width: calc(100vw - 24px);
+        left: 12px;
+        bottom: auto;
+        top: 66px;
+      }
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Short Landscape Phone Layout */
+    @media (max-height: 460px) and (min-width: 560px) {
+      #ui-root {
+        padding: 8px 10px;
+      }
+      #top-hud {
+        padding-left: 46px;
+        gap: 4px;
+      }
+      .hud-pill {
+        padding: 4px 7px;
+        font-size: 11px;
+      }
+      .hud-pill .val { font-size: 12px; }
+      .icon-btn { min-height: 32px; padding: 4px 9px; font-size: 11px; }
+      #command-panel {
+        width: 264px;
+        max-height: calc(100dvh - 54px);
+        padding: 7px 8px;
+        gap: 5px;
+      }
+      .panel-section-title { font-size: 10px; margin-bottom: 2px; }
+      .unit-tab { min-height: 34px; padding: 3px 2px; font-size: 10px; }
+      .unit-tab .coord { font-size: 11px; }
+      .unit-stats { padding: 5px 7px; gap: 3px; }
+      .unit-name { font-size: 13px; }
+      .order-status { font-size: 11px; padding-top: 3px; }
+      .log-box { display: none; }
+      .action-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+      }
+      .action-btn { min-height: 32px; padding: 3px 2px; font-size: 10px; }
+      .action-btn small { display: none; }
+      .primary-btn { min-height: 36px; padding: 6px 10px; font-size: 12px; }
+      #tutorial-card {
+        width: calc(100vw - 296px);
+        padding: 10px 12px;
+      }
+      .tut-title { font-size: 15px; margin-bottom: 4px; }
+      .tut-body { font-size: 12px; margin-bottom: 6px; line-height: 1.32; }
+      .tut-tip { font-size: 11px; padding: 4px 6px; margin-bottom: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="map-canvas"></canvas>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="top-hud" class="hidden">
+      <div class="hud-group interactive">
+        <div class="hud-pill">
+          <span class="label">Day</span>
+          <span class="val" id="hud-day">1/10</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">Cohesion</span>
+          <span class="val good" id="hud-cohesion">100%</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">Intel</span>
+          <span class="val" id="hud-intel">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">Weather</span>
+          <span class="val" id="hud-weather">Clear</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">Score</span>
+          <span class="val" id="hud-score">0</span>
+        </div>
+      </div>
+      <div class="hud-group interactive">
+        <button class="icon-btn" id="btn-glossary" type="button" title="Open K-12 Glossary">Glossary</button>
+        <button class="icon-btn" id="btn-mute" type="button" title="Toggle Audio">Audio: On</button>
+      </div>
+    </div>
+
+    <!-- Middle area with right/bottom command panel -->
+    <div id="mid-area">
+      <aside id="command-panel" class="interactive hidden">
+        <div>
+          <div class="panel-section-title">
+            <span>Coalition Detachments</span>
+            <span id="hud-mode-hint">Tap tile to plot</span>
+          </div>
+          <div class="unit-tabs" id="unit-tabs"></div>
+        </div>
+
+        <div class="unit-stats" id="unit-stats">
+          <div class="unit-header">
+            <span class="unit-name" id="sel-name">Vanguard</span>
+            <span class="lag-badge" id="sel-lag">0d Lag</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">Strength</span>
+            <div class="bar-track"><div class="bar-fill str" id="sel-str-bar" style="width:100%"></div></div>
+            <span class="bar-val" id="sel-str-val">100%</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">Supply</span>
+            <div class="bar-track"><div class="bar-fill sup" id="sel-sup-bar" style="width:100%"></div></div>
+            <span class="bar-val" id="sel-sup-val">100%</span>
+          </div>
+          <div class="order-status" id="sel-order">Order: Hold &amp; Observe at C4</div>
+        </div>
+
+        <div class="action-grid" id="action-grid">
+          <button class="action-btn active" data-action="march" type="button">Plot March<small>Click grid tile</small></button>
+          <button class="action-btn" data-action="recon" type="button">Rotate Cone<small>Aim sight arc</small></button>
+          <button class="action-btn" data-action="forage" type="button">Forage<small>+Supply rations</small></button>
+          <button class="action-btn" data-action="shelter" type="button">Shelter<small>Stealth &amp; storm</small></button>
+          <button class="action-btn" data-action="courier" type="button">Courier<small>Cut comm lag</small></button>
+          <button class="action-btn" data-action="counter" type="button">Counter<small>Push scouts</small></button>
+        </div>
+
+        <button class="primary-btn" id="btn-advance" type="button">Advance Day (Execute Orders)</button>
+
+        <div class="log-box" id="analyst-log"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">1223 Pontic Steppe · Cartography Simulation</div>
+      <h1>Steppe Recon Plotter</h1>
+      <p class="title-desc">
+        Step into the role of a <strong>Steppe Cartography Analyst</strong>. Plot daily marches on the coordinate grid, track directional visibility cones, and keep your allied coalition united against a fast-moving screen-and-draw feint.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar">
+          <strong>Visibility Cones</strong>
+          Use ridges to extend line of sight and spot hidden scouts.
+        </div>
+        <div class="pillar">
+          <strong>Comm Lag</strong>
+          Spread too far and orders delay unless couriers get through.
+        </div>
+        <div class="pillar">
+          <strong>Real-World Skills</strong>
+          Learn coordinate plotting, logistics, and signal analysis.
+        </div>
+      </div>
+      <div class="title-actions">
+        <button class="primary-btn" id="btn-start" type="button">Start Campaign</button>
+        <label class="tutorial-toggle">
+          <input type="checkbox" id="chk-tutorial" checked>
+          Include Interactive Step-by-Step Tutorial
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Tutorial Card -->
+  <div id="tutorial-card" class="hidden">
+    <div class="tut-header">
+      <span class="tut-step" id="tut-step-label">Tutorial 1 / 5</span>
+      <button class="icon-btn" id="btn-tut-skip" type="button" style="min-height:28px;padding:3px 8px;">Skip</button>
+    </div>
+    <h3 class="tut-title" id="tut-title">Welcome, Analyst</h3>
+    <p class="tut-body" id="tut-body"></p>
+    <div class="tut-tip" id="tut-tip"></div>
+    <div class="tut-actions">
+      <span style="font-family:var(--font-mono);font-size:11px;color:var(--ink-muted);" id="tut-progress-hint"></span>
+      <button class="primary-btn" id="btn-tut-next" type="button" style="width:auto;min-height:38px;padding:7px 14px;font-size:13px;">Next Step</button>
+    </div>
+  </div>
+
+  <!-- Concept Explanation Modal -->
+  <div id="concept-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-tag" id="concept-tag">New Concept Discovered</div>
+      <h2 id="concept-title">Communication Lag</h2>
+      <p id="concept-body"></p>
+      <div class="realworld-box">
+        <strong>Real-World Connection</strong>
+        <span id="concept-rw"></span>
+      </div>
+      <button class="primary-btn" id="btn-concept-close" type="button">Got It — Back to Map</button>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-tag">K-12 Cartography &amp; Strategy Reference</div>
+      <h2>Steppe Analyst Glossary</h2>
+      <div class="glossary-list" id="glossary-list"></div>
+      <button class="primary-btn" id="btn-glossary-close" type="button">Close Glossary</button>
+    </div>
+  </div>
+
+  <!-- Campaign Debrief Modal -->
+  <div id="debrief-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-tag" id="debrief-tag">Campaign Debrief</div>
+      <h2 id="debrief-title">Coalition Cohesion Maintained!</h2>
+      <p id="debrief-summary"></p>
+      <div class="debrief-grid" id="debrief-stats"></div>
+      <div class="realworld-box">
+        <strong>Historical &amp; Real-World Takeaway</strong>
+        <span id="debrief-takeaway"></span>
+      </div>
+      <button class="primary-btn" id="btn-restart" type="button">Plot New Campaign</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Yam Postal Relay — Trans-Eurasian Network Simulation</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b111d;
+      --panel-bg: rgba(15, 22, 36, 0.92);
+      --panel-warm: rgba(24, 29, 44, 0.95);
+      --gold: #f0c25b;
+      --gold-dim: #b68c3d;
+      --gold-bright: #ffe294;
+      --parchment: #f4ead2;
+      --parchment-muted: #c8beaa;
+      --cyan: #57e0d2;
+      --crimson: #e45858;
+      --ice: #7cc7ff;
+      --green: #69d884;
+      --border-gold: rgba(240, 194, 91, 0.42);
+      --shadow-deep: 0 10px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport UI overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: var(--shadow-deep);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--parchment-muted);
+    }
+
+    .stat-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    .stat-value.seals {
+      color: var(--crimson);
+      letter-spacing: 2px;
+    }
+
+    .stat-value.era {
+      color: var(--cyan);
+    }
+
+    .btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--parchment);
+      background: linear-gradient(180deg, rgba(35, 45, 68, 0.96), rgba(18, 25, 40, 0.96));
+      border: 1px solid var(--border-gold);
+      border-radius: 8px;
+      padding: 8px 13px;
+      min-height: 40px;
+      min-width: 40px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, rgba(48, 60, 88, 0.98), rgba(24, 34, 54, 0.98));
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn.primary {
+      background: linear-gradient(180deg, #e5b34b, #b68025);
+      color: #161108;
+      border-color: #ffe294;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #f3c460, #c88f2e);
+    }
+
+    .btn.active-toggle {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 10px rgba(87, 224, 210, 0.35);
+    }
+
+    .btn.danger {
+      border-color: rgba(228, 88, 88, 0.65);
+      color: #ffb8b8;
+    }
+
+    .badge-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold-bright);
+      box-shadow: 0 0 8px var(--gold);
+    }
+
+    /* Tutorial Banner */
+    #tutorial-banner {
+      align-self: center;
+      max-width: 640px;
+      width: min(94vw, 640px);
+      background: linear-gradient(180deg, rgba(24, 33, 52, 0.96), rgba(14, 20, 34, 0.96));
+      border: 1.5px solid var(--gold);
+      border-radius: 12px;
+      padding: 10px 15px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 18px rgba(240, 194, 91, 0.2);
+      display: none;
+      margin-top: 8px;
+      margin-bottom: auto;
+    }
+
+    #tutorial-banner.visible {
+      display: block;
+    }
+
+    .tut-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .tut-step-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #161108;
+      background: var(--gold);
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .tut-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      flex: 1;
+    }
+
+    .tut-body {
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--parchment);
+      margin: 0;
+    }
+
+    .tut-skip {
+      font-size: 12px;
+      color: var(--parchment-muted);
+      background: transparent;
+      border: 1px solid rgba(200, 190, 170, 0.35);
+      border-radius: 6px;
+      padding: 3px 9px;
+      cursor: pointer;
+    }
+
+    /* Middle / Bottom Workspace */
+    #bottom-area {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    /* Contextual Inspector (Left Bottom) */
+    #inspector-panel {
+      width: min(330px, 92vw);
+      background: var(--panel-warm);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow-deep);
+      backdrop-filter: blur(8px);
+      display: none;
+    }
+
+    #inspector-panel.visible {
+      display: block;
+    }
+
+    .insp-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .insp-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      line-height: 1.2;
+    }
+
+    .insp-sub {
+      font-size: 12px;
+      color: var(--parchment-muted);
+      margin-top: 2px;
+    }
+
+    .insp-close {
+      background: transparent;
+      border: 1px solid rgba(240, 194, 91, 0.35);
+      color: var(--parchment);
+      border-radius: 6px;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .insp-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .metric-box {
+      background: rgba(8, 13, 22, 0.72);
+      border: 1px solid rgba(240, 194, 91, 0.2);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--parchment-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .metric-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: var(--parchment);
+      margin-top: 2px;
+    }
+
+    .bar-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .insp-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .insp-actions .btn {
+      width: 100%;
+      justify-content: space-between;
+      font-size: 13.5px;
+      padding: 8px 12px;
+    }
+
+    .insp-tip {
+      font-size: 12.5px;
+      color: var(--parchment-muted);
+      margin-top: 8px;
+      line-height: 1.35;
+      border-top: 1px solid rgba(240, 194, 91, 0.18);
+      padding-top: 7px;
+    }
+
+    /* Active Decrees Drawer (Right Bottom) */
+    #decrees-panel {
+      width: min(350px, 94vw);
+      max-height: 46dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .panel-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-gold);
+      border-radius: 9px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    #decrees-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .decree-card {
+      background: var(--panel-warm);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-deep);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .decree-card:hover, .decree-card.highlighted {
+      border-color: var(--cyan);
+    }
+
+    .decree-card.urgent {
+      border-color: var(--crimson);
+      box-shadow: 0 0 14px rgba(228, 88, 88, 0.3);
+    }
+
+    .decree-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .decree-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    .decree-timer {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12.5px;
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+
+    .decree-timer.urgent {
+      color: var(--crimson);
+    }
+
+    .decree-route {
+      font-size: 13px;
+      color: var(--parchment);
+      margin: 4px 0 6px;
+    }
+
+    .decree-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 7px;
+    }
+
+    .decree-reward {
+      font-size: 12px;
+      color: var(--parchment-muted);
+    }
+
+    .decree-status-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(87, 224, 210, 0.18);
+      color: var(--cyan);
+      border: 1px solid rgba(87, 224, 210, 0.45);
+    }
+
+    /* Glossary Inline Chip */
+    .vocab-term {
+      color: var(--cyan);
+      border-bottom: 1.5px dotted var(--cyan);
+      cursor: pointer;
+      font-weight: 700;
+      padding: 0 1px;
+    }
+
+    .vocab-term:hover {
+      color: var(--gold-bright);
+      border-bottom-color: var(--gold-bright);
+    }
+
+    /* Tooltip Popover */
+    #vocab-tooltip {
+      position: fixed;
+      z-index: 60;
+      max-width: 300px;
+      background: rgba(11, 17, 29, 0.98);
+      border: 1.5px solid var(--cyan);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.8);
+      display: none;
+      pointer-events: auto;
+    }
+
+    #vocab-tooltip.visible {
+      display: block;
+    }
+
+    .vtip-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .vtip-body {
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--parchment);
+    }
+
+    /* Fullscreen Overlays (Title, Wizards, Upgrades, Glossary, Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(7, 11, 20, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, rgba(22, 30, 48, 0.97), rgba(13, 19, 32, 0.98));
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      max-width: 580px;
+      width: 100%;
+      max-height: 88dvh;
+      overflow-y: auto;
+      padding: 22px 24px;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.85), 0 0 28px rgba(240, 194, 91, 0.16);
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      z-index: 35;
+      background: radial-gradient(circle at center, rgba(10, 15, 28, 0.42), rgba(7, 11, 20, 0.82));
+      backdrop-filter: blur(1.5px);
+    }
+
+    .title-card {
+      text-align: center;
+      max-width: 600px;
+      border-width: 2px;
+      padding: 28px 26px;
+    }
+
+    .title-crest {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+
+    .title-main {
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin: 0 0 8px;
+      letter-spacing: 0.04em;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.75);
+    }
+
+    .title-sub {
+      font-size: 16px;
+      color: var(--parchment);
+      margin: 0 0 18px;
+      line-height: 1.45;
+    }
+
+    .title-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .title-pill {
+      font-size: 12.5px;
+      background: rgba(8, 14, 26, 0.78);
+      border: 1px solid rgba(240, 194, 91, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      color: var(--parchment-muted);
+    }
+
+    .title-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .title-actions .btn {
+      min-height: 48px;
+      padding: 12px 24px;
+      font-size: 16px;
+    }
+
+    .modal-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin: 0 0 10px;
+    }
+
+    .modal-body {
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--parchment);
+      margin-bottom: 14px;
+    }
+
+    .real-world-box {
+      background: rgba(87, 224, 210, 0.09);
+      border: 1px solid rgba(87, 224, 210, 0.38);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .real-world-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .real-world-text {
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--parchment);
+      margin: 0;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    /* Upgrades & Glossary Grids */
+    .upgrade-list, .glossary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .upgrade-item, .glossary-item {
+      background: rgba(9, 14, 24, 0.78);
+      border: 1px solid rgba(240, 194, 91, 0.28);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .upgrade-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .upgrade-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    .upgrade-desc {
+      font-size: 13.5px;
+      color: var(--parchment-muted);
+      margin: 0 0 8px;
+      line-height: 1.4;
+    }
+
+    .glossary-term-name {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    .glossary-term-def {
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--parchment);
+      margin: 0;
+    }
+
+    /* Toast feed */
+    #toast-container {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(13, 20, 34, 0.94);
+      border: 1px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+      animation: toastIn 0.22s ease-out;
+    }
+
+    .toast.alert {
+      border-color: var(--crimson);
+      color: #ffb8b8;
+    }
+
+    .toast.success {
+      border-color: var(--green);
+      color: #b7f7c5;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Responsive Mobile & Narrow Editor Pane */
+    @media (max-width: 860px) {
+      .hud-plate {
+        padding: 5px 9px;
+        gap: 10px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      .btn {
+        font-size: 13px;
+        padding: 6px 10px;
+        min-height: 38px;
+      }
+      #decrees-panel {
+        width: min(300px, 92vw);
+        max-height: 38dvh;
+      }
+    }
+
+    @media (max-width: 600px) {
+      #ui-layer {
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      #top-hud {
+        gap: 6px;
+      }
+      .btn {
+        min-height: 44px;
+        min-width: 44px;
+        font-size: 14px;
+      }
+      #bottom-area {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      #inspector-panel, #decrees-panel {
+        width: 100%;
+        margin-left: 0;
+        max-height: 34dvh;
+      }
+      .title-card {
+        padding: 20px 16px;
+      }
+    }
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      #decrees-panel {
+        width: min(290px, 46vw);
+        max-height: 54dvh;
+      }
+      #inspector-panel {
+        width: min(295px, 46vw);
+        padding: 8px 10px;
+      }
+      .decree-card {
+        padding: 7px 10px;
+      }
+      .insp-tip {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="top-hud" style="opacity: 0; pointer-events: none;">
+      <div class="hud-group interactive">
+        <div class="hud-plate">
+          <div class="stat-item" title="Imperial Favor is used to build stations, restock horses, and buy upgrades.">
+            <span class="stat-label">Favor</span>
+            <span class="stat-value" id="hud-favor">120</span>
+          </div>
+          <div class="stat-item" title="Imperial Honor measures your network's prestige and unlocks upgrades.">
+            <span class="stat-label">Honor</span>
+            <span class="stat-value" id="hud-honor">0</span>
+          </div>
+          <div class="stat-item" title="Imperial Seals remaining. Missing a decree deadline costs 1 Seal.">
+            <span class="stat-label">Seals</span>
+            <span class="stat-value seals" id="hud-seals">♦♦♦</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Era</span>
+            <span class="stat-value era" id="hud-era">1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group interactive">
+        <button class="btn" id="btn-pause" aria-label="Pause simulation">⏸ Pause</button>
+        <button class="btn active-toggle" id="btn-speed-1" aria-label="Normal speed">1×</button>
+        <button class="btn" id="btn-speed-2" aria-label="Fast speed">2×</button>
+        <button class="btn" id="btn-upgrades" aria-label="Imperial Upgrades">★ Upgrades</button>
+        <button class="btn" id="btn-glossary" aria-label="Vocabulary Glossary &amp; Help">? Help</button>
+        <button class="btn" id="btn-reset-cam" aria-label="Center map">⌖ Map</button>
+        <button class="btn" id="btn-mute" aria-label="Toggle audio">🔊</button>
+      </div>
+    </div>
+
+    <!-- Interactive Tutorial Banner -->
+    <div id="tutorial-banner" class="interactive" role="region" aria-live="polite">
+      <div class="tut-header">
+        <span class="tut-step-tag" id="tut-step-tag">Step 1 / 4</span>
+        <span class="tut-title" id="tut-title">Build Your First Remount Station</span>
+        <button class="tut-skip" id="btn-tut-skip">Skip Tutorial</button>
+      </div>
+      <p class="tut-body" id="tut-body"></p>
+    </div>
+
+    <!-- Bottom Area: Inspector + Active Decrees -->
+    <div id="bottom-area">
+      <div id="inspector-panel" class="interactive">
+        <div class="insp-header">
+          <div>
+            <div class="insp-title" id="insp-title">Orkhon Valley</div>
+            <div class="insp-sub" id="insp-sub">Steppe Build Site</div>
+          </div>
+          <button class="insp-close" id="btn-insp-close" aria-label="Close inspector">×</button>
+        </div>
+        <div class="insp-metrics" id="insp-metrics"></div>
+        <div class="insp-actions" id="insp-actions"></div>
+        <div class="insp-tip" id="insp-tip"></div>
+      </div>
+
+      <div id="decrees-panel" class="interactive" style="display: none;">
+        <div class="panel-heading">
+          <span>Imperial Decrees</span>
+          <span id="decrees-count">0 Active</span>
+        </div>
+        <div id="decrees-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feed -->
+  <div id="toast-container"></div>
+
+  <!-- Inline Vocabulary Tooltip -->
+  <div id="vocab-tooltip" role="tooltip">
+    <div class="vtip-title" id="vtip-title"></div>
+    <div class="vtip-body" id="vtip-body"></div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="modal-backdrop visible">
+    <div class="modal-card title-card">
+      <div class="title-crest">Chief of the Imperial Relay • K–12 Logistics Simulation</div>
+      <h1 class="title-main">YAM POSTAL RELAY</h1>
+      <p class="title-sub">
+        Build the trans-Eurasian <span class="vocab-term" data-term="yam">Örtöö / Yam</span> relay network.
+        Place remount stations, stock fresh horses &amp; fodder, and route <span class="vocab-term" data-term="paiza">paiza-pass</span> couriers around winter blizzards and steppe bandits at record speed.
+      </p>
+      <div class="title-pills">
+        <span class="title-pill">Step-by-Step Tutorial</span>
+        <span class="title-pill">Dynamic Weather &amp; Routing</span>
+        <span class="title-pill">Real-World Logistics</span>
+      </div>
+      <div class="title-actions">
+        <button class="btn primary" id="btn-start-game">Start Relay (Guided Tutorial)</button>
+        <button class="btn" id="btn-start-freeplay">Free Play</button>
+      </div>
+      <p style="font-size: 12.5px; color: var(--parchment-muted); margin: 14px 0 0;" id="title-highscore"></p>
+    </div>
+  </div>
+
+  <!-- Educational Explanation Wizard Modal -->
+  <div id="wizard-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-kicker" id="wiz-kicker">Imperial Relay Briefing</div>
+      <h2 class="modal-title" id="wiz-title"></h2>
+      <div class="modal-body" id="wiz-body"></div>
+      <div class="real-world-box">
+        <div class="real-world-label">Real-World Logistics Connection</div>
+        <p class="real-world-text" id="wiz-realworld"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn primary" id="btn-wiz-continue">Got It — Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Imperial Upgrades Modal -->
+  <div id="upgrades-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-kicker">Imperial Chancery</div>
+      <h2 class="modal-title">Relay Network Upgrades</h2>
+      <p style="font-size: 14px; color: var(--parchment-muted); margin: 0 0 8px;">
+        Invest Imperial Favor and Honor to improve courier speed, automate fodder resupply, and harden routes against winter storms.
+      </p>
+      <div class="upgrade-list" id="upgrades-list"></div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-upgrades-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary & Help Modal -->
+  <div id="glossary-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-kicker">Field Manual &amp; Accessible Vocabulary</div>
+      <h2 class="modal-title">Yam Relay Glossary</h2>
+      <p style="font-size: 14px; color: var(--parchment-muted); margin: 0 0 8px;">
+        Plain-language definitions of historical relay terms and real-world logistics concepts.
+      </p>
+      <div class="glossary-list" id="glossary-list"></div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-replay-tutorial">Restart Tutorial</button>
+        <button class="btn primary" id="btn-glossary-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Shift Summary Modal -->
+  <div id="gameover-modal" class="modal-backdrop">
+    <div class="modal-card" style="text-align: center;">
+      <div class="modal-kicker" id="go-kicker">Imperial Relay Report</div>
+      <h2 class="modal-title" id="go-title">Relay Shift Complete</h2>
+      <p class="modal-body" id="go-summary"></p>
+      <div class="insp-metrics" id="go-stats" style="text-align: left; margin-bottom: 16px;"></div>
+      <div class="title-actions">
+        <button class="btn primary" id="btn-play-again">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

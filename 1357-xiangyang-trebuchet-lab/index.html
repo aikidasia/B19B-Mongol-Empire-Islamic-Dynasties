@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Xiangyang Trebuchet Lab</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f4e7cd;
+      --parchment-deep: #e6d2ae;
+      --parchment-card: rgba(246, 235, 212, 0.95);
+      --ink: #241c15;
+      --ink-soft: #594736;
+      --ink-border: #6e5842;
+      --vermilion: #b5372a;
+      --vermilion-dark: #8c261c;
+      --bronze: #9c6b30;
+      --indigo: #344d67;
+      --jade: #3c6e57;
+      --warn: #c46b1a;
+      --danger: #b52a2a;
+      --shadow: 0 6px 20px rgba(36, 28, 21, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--parchment);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Woodblock Card Styling */
+    .scroll-panel {
+      background: var(--parchment-card);
+      border: 2px solid var(--ink);
+      box-shadow: inset 0 0 0 2px rgba(110, 88, 66, 0.28), var(--shadow);
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    /* Top HUD */
+    #top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-left: 44px; /* Clear top-left host Play menu on mobile */
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      font-size: 14px;
+      line-height: 1.2;
+      background: var(--parchment-card);
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      box-shadow: 0 2px 6px rgba(36, 28, 21, 0.16);
+      white-space: nowrap;
+    }
+
+    .hud-pill strong {
+      font-weight: 700;
+    }
+
+    .hud-pill .label {
+      color: var(--ink-soft);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .hud-pill.accent-wind {
+      border-color: var(--indigo);
+    }
+
+    .hud-pill.accent-ep {
+      border-color: var(--bronze);
+    }
+
+    .hud-btn {
+      min-width: 38px;
+      min-height: 38px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--parchment-card);
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 2px 6px rgba(36, 28, 21, 0.16);
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .hud-btn:hover {
+      background: #fff7e6;
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud-btn.primary {
+      background: var(--vermilion);
+      color: #fff8ee;
+      border-color: var(--vermilion-dark);
+    }
+
+    .hud-btn.primary:hover {
+      background: #c74133;
+    }
+
+    /* Tutorial / Wizard Banner (non-blocking top-center for tutorial steps) */
+    #tutorial-banner {
+      align-self: center;
+      max-width: 580px;
+      width: calc(100% - 16px);
+      padding: 8px 14px;
+      margin-top: 8px;
+      margin-bottom: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-left: 5px solid var(--vermilion);
+    }
+
+    #tutorial-banner .tut-step {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--vermilion);
+      font-weight: 700;
+    }
+
+    #tutorial-banner .tut-text {
+      font-size: 14px;
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    /* Bottom Workbench */
+    #workbench {
+      width: 100%;
+      max-width: 1020px;
+      align-self: center;
+      padding: 10px 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .control-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .control-name {
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: help;
+    }
+
+    .term-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1px solid var(--ink-border);
+      font-size: 11px;
+      color: var(--ink-soft);
+      background: rgba(255, 250, 238, 0.8);
+    }
+
+    .control-value {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .control-value.warn {
+      color: var(--warn);
+    }
+
+    .control-value.danger {
+      color: var(--danger);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      width: 30px;
+      height: 30px;
+      border: 1.5px solid var(--ink);
+      background: var(--parchment);
+      color: var(--ink);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 16px;
+      line-height: 1;
+      border-radius: 3px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-btn:active {
+      background: var(--parchment-deep);
+    }
+
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      background: #d9c59e;
+      border: 1px solid var(--ink-border);
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 3px;
+      background: var(--vermilion);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    input[type='range']::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 3px;
+      background: var(--vermilion);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+    }
+
+    .control-sub {
+      font-size: 11px;
+      color: var(--ink-soft);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .launch-col {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+    }
+
+    #btn-launch {
+      min-width: 124px;
+      min-height: 52px;
+      padding: 8px 16px;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fff8ee;
+      background: linear-gradient(180deg, #c73f31 0%, #9b291e 100%);
+      border: 2px solid var(--ink);
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 240, 215, 0.35), 0 3px 10px rgba(36, 28, 21, 0.28);
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    #btn-launch:hover:not(:disabled) {
+      filter: brightness(1.07);
+    }
+
+    #btn-launch:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+
+    #btn-launch:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .launch-hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--ink-soft);
+    }
+
+    .highlight-pulse {
+      outline: 3px solid var(--vermilion);
+      outline-offset: 3px;
+      border-radius: 4px;
+      animation: pulseRing 1.3s ease-in-out infinite;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { outline-color: rgba(181, 55, 42, 0.95); }
+      50% { outline-color: rgba(181, 55, 42, 0.25); }
+    }
+
+    /* Fullscreen Modal Backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(32, 24, 17, 0.52);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(244, 231, 205, 0.32) 0%, rgba(36, 28, 21, 0.42) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      padding: 26px 28px;
+      text-align: center;
+      position: relative;
+    }
+
+    .seal-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border: 2px solid var(--vermilion);
+      color: var(--vermilion);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      background: rgba(181, 55, 42, 0.06);
+    }
+
+    .title-card h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.1;
+      letter-spacing: 0.02em;
+    }
+
+    .title-subtitle {
+      margin: 0 0 18px;
+      font-size: 16px;
+      color: var(--ink-soft);
+      line-height: 1.45;
+    }
+
+    .title-features {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .title-feat {
+      padding: 8px 10px;
+      border: 1px solid rgba(110, 88, 66, 0.45);
+      background: rgba(255, 250, 238, 0.65);
+      border-radius: 3px;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .title-feat strong {
+      display: block;
+      font-size: 13px;
+      color: var(--vermilion);
+      margin-bottom: 2px;
+    }
+
+    .title-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-large {
+      min-height: 48px;
+      padding: 10px 24px;
+      font-size: 17px;
+    }
+
+    /* Concept Wizard Modal */
+    .wizard-card {
+      max-width: 520px;
+      width: 100%;
+      padding: 20px 22px;
+      max-height: 86dvh;
+      overflow-y: auto;
+    }
+
+    .wizard-tag {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--vermilion);
+    }
+
+    .wizard-card h2 {
+      margin: 4px 0 10px;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .wizard-body {
+      font-size: 15px;
+      line-height: 1.5;
+      margin: 0 0 12px;
+    }
+
+    .wizard-tip {
+      padding: 10px 12px;
+      background: rgba(52, 77, 103, 0.1);
+      border-left: 4px solid var(--indigo);
+      font-size: 14px;
+      line-height: 1.4;
+      margin-bottom: 16px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Workshop / Between-Round Modal */
+    .workshop-card {
+      max-width: 720px;
+      width: 100%;
+      padding: 20px 22px;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    .workshop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1.5px solid rgba(110, 88, 66, 0.4);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    .workshop-header h2 {
+      margin: 2px 0 0;
+      font-size: 24px;
+    }
+
+    .debrief-box {
+      padding: 10px 12px;
+      background: rgba(60, 110, 87, 0.1);
+      border-left: 4px solid var(--jade);
+      font-size: 14px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .upgrade-card {
+      padding: 12px;
+      border: 1.5px solid var(--ink-border);
+      background: rgba(255, 250, 238, 0.72);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-card h3 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.25;
+    }
+
+    .upgrade-tier {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--bronze);
+    }
+
+    .upgrade-desc {
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--ink-soft);
+      margin: 0;
+    }
+
+    .upgrade-effect {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--jade);
+    }
+
+    /* Glossary Modal */
+    .glossary-card {
+      max-width: 640px;
+      width: 100%;
+      padding: 20px 22px;
+      max-height: 86dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .glossary-list {
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0 14px;
+      padding-right: 4px;
+    }
+
+    .glossary-item {
+      padding: 10px 12px;
+      border: 1px solid rgba(110, 88, 66, 0.45);
+      background: rgba(255, 250, 238, 0.7);
+      border-radius: 3px;
+    }
+
+    .glossary-item h4 {
+      margin: 0 0 4px;
+      font-size: 15px;
+      color: var(--vermilion);
+    }
+
+    .glossary-item p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 860px) {
+      #workbench {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 8px 10px;
+      }
+      .launch-col {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+      #btn-launch {
+        flex: 1;
+        min-height: 44px;
+        font-size: 16px;
+      }
+      .upgrade-grid {
+        grid-template-columns: 1fr;
+      }
+      .glossary-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 540px) {
+      #top-hud {
+        padding-left: 44px;
+        gap: 4px;
+      }
+      .hud-pill {
+        font-size: 13px;
+        padding: 4px 8px;
+      }
+      .hud-btn {
+        min-width: 40px;
+        min-height: 40px;
+        font-size: 13px;
+      }
+      .title-features {
+        grid-template-columns: 1fr;
+      }
+      #workbench {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+      .step-btn {
+        width: 36px;
+        height: 36px;
+      }
+      .control-sub {
+        display: none;
+      }
+    }
+
+    @media (max-height: 450px) {
+      #title-overlay {
+        padding: 8px;
+      }
+      .title-card {
+        max-height: calc(100dvh - 16px);
+        overflow-y: auto;
+        padding: 12px 18px;
+      }
+      .seal-badge {
+        margin-bottom: 4px;
+        padding: 2px 8px;
+        font-size: 11px;
+      }
+      .title-card h1 {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .title-subtitle {
+        font-size: 13px;
+        margin-bottom: 8px;
+        line-height: 1.3;
+      }
+      .title-features {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .title-feat {
+        padding: 5px 8px;
+        font-size: 11.5px;
+      }
+      .btn-large {
+        min-height: 44px;
+        padding: 6px 20px;
+        font-size: 15px;
+      }
+      #top-hud {
+        padding-left: 48px;
+      }
+      #workbench {
+        grid-template-columns: 1fr 1fr 1fr auto;
+        padding: 6px 10px;
+        gap: 8px;
+      }
+      .control-sub {
+        display: none;
+      }
+      #btn-launch {
+        min-height: 44px;
+        min-width: 96px;
+        font-size: 15px;
+      }
+      .launch-hint {
+        display: none;
+      }
+      #tutorial-banner {
+        padding: 6px 10px;
+        margin-top: 2px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <header id="top-hud" class="hidden">
+      <div class="hud-group interactive">
+        <div class="hud-pill" id="hud-stage">
+          <span class="label">Stage</span>
+          <strong id="hud-stage-val">1/6</strong>
+        </div>
+        <div class="hud-pill" id="hud-targets">
+          <span class="label">Targets</span>
+          <strong id="hud-targets-val">0/1</strong>
+        </div>
+        <div class="hud-pill accent-wind" id="hud-wind" title="Wind velocity affecting the boulder in flight">
+          <span class="label">Wind</span>
+          <strong id="hud-wind-val">Calm 0.0 m/s</strong>
+        </div>
+        <div class="hud-pill" id="hud-shots">
+          <span class="label">Stones</span>
+          <strong id="hud-shots-val">5</strong>
+        </div>
+        <div class="hud-pill accent-ep" id="hud-ep">
+          <span class="label">Eng. Pts</span>
+          <strong id="hud-ep-val">0</strong>
+        </div>
+      </div>
+      <div class="hud-group interactive">
+        <button id="btn-workshop-hud" class="hud-btn" title="Open Engineering Workshop">Workshop</button>
+        <button id="btn-glossary" class="hud-btn" title="Open Physics Glossary (G)">? Glossary</button>
+        <button id="btn-mute" class="hud-btn" title="Toggle Sound (M)">Sound: On</button>
+      </div>
+    </header>
+
+    <!-- Interactive Tutorial Banner -->
+    <div id="tutorial-banner" class="scroll-panel interactive hidden">
+      <div>
+        <div class="tut-step" id="tut-step-label">GUIDED LAB · STEP 1 OF 4</div>
+        <div class="tut-text" id="tut-step-text">Adjust Counterweight Mass to store gravitational energy.</div>
+      </div>
+      <button id="btn-tut-skip" class="hud-btn">Skip</button>
+    </div>
+
+    <!-- Bottom Tuning Workbench -->
+    <footer id="workbench" class="scroll-panel interactive hidden">
+      <div class="control-block" id="ctrl-mass">
+        <div class="control-header">
+          <span class="control-name" data-term="counterweight">Counterweight <span class="term-dot">?</span></span>
+          <span class="control-value" id="val-mass">420 kg</span>
+        </div>
+        <div class="slider-row">
+          <button class="step-btn" data-step="mass" data-delta="-25" aria-label="Decrease counterweight">−</button>
+          <input type="range" id="slider-mass" min="150" max="2200" step="10" value="420">
+          <button class="step-btn" data-step="mass" data-delta="25" aria-label="Increase counterweight">+</button>
+        </div>
+        <div class="control-sub">
+          <span id="sub-arm-limit">Safe limit: 600 kg</span>
+          <span id="sub-arm-status">Timber OK</span>
+        </div>
+      </div>
+
+      <div class="control-block" id="ctrl-sling">
+        <div class="control-header">
+          <span class="control-name" data-term="sling">Sling Length <span class="term-dot">?</span></span>
+          <span class="control-value" id="val-sling">3.6 m</span>
+        </div>
+        <div class="slider-row">
+          <button class="step-btn" data-step="sling" data-delta="-0.2" aria-label="Shorten sling">−</button>
+          <input type="range" id="slider-sling" min="2.0" max="6.0" step="0.1" value="3.6">
+          <button class="step-btn" data-step="sling" data-delta="0.2" aria-label="Lengthen sling">+</button>
+        </div>
+        <div class="control-sub">
+          <span>Whip leverage</span>
+          <span id="sub-speed">Launch: 38 m/s</span>
+        </div>
+      </div>
+
+      <div class="control-block" id="ctrl-angle">
+        <div class="control-header">
+          <span class="control-name" data-term="angle">Release Angle <span class="term-dot">?</span></span>
+          <span class="control-value" id="val-angle">44°</span>
+        </div>
+        <div class="slider-row">
+          <button class="step-btn" data-step="angle" data-delta="-1" aria-label="Lower release angle">−</button>
+          <input type="range" id="slider-angle" min="22" max="64" step="1" value="44">
+          <button class="step-btn" data-step="angle" data-delta="1" aria-label="Raise release angle">+</button>
+        </div>
+        <div class="control-sub">
+          <span>Low = fast · High = arc</span>
+          <span id="sub-range">Est: ~145 m</span>
+        </div>
+      </div>
+
+      <div class="launch-col">
+        <button id="btn-launch">Launch</button>
+        <div class="launch-hint" id="launch-hint">Space / Tap to fire</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="scroll-panel title-card">
+      <div class="seal-badge">Song-Era Siegecraft · Physics Lab</div>
+      <h1>Xiangyang Trebuchet Lab</h1>
+      <p class="title-subtitle">
+        Engineer historical counterweight trebuchets on the banks of the Han River. Tune mass, sling length, and release angle to master parabolic arcs against wind and fog.
+      </p>
+      <div class="title-features">
+        <div class="title-feat">
+          <strong>Gravity &amp; Leverage</strong>
+          Convert heavy counterweight drops into long-range stone arcs.
+        </div>
+        <div class="title-feat">
+          <strong>Wind &amp; Air Drag</strong>
+          Read shifting river gusts and compensate for air resistance.
+        </div>
+        <div class="title-feat">
+          <strong>Workshop Upgrades</strong>
+          Reinforce pivoting arms to safely launch heavier loads.
+        </div>
+      </div>
+      <div class="title-actions">
+        <button id="btn-start" class="hud-btn primary btn-large">Begin Lab</button>
+        <button id="btn-continue" class="hud-btn btn-large hidden">Continue Stage 1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Concept Wizard Modal -->
+  <div id="wizard-modal" class="modal-backdrop hidden">
+    <div class="scroll-panel wizard-card">
+      <div class="wizard-tag" id="wizard-tag">NEW ENGINEERING CONCEPT</div>
+      <h2 id="wizard-title">Wind Fronts</h2>
+      <p class="wizard-body" id="wizard-body"></p>
+      <div class="wizard-tip" id="wizard-tip"></div>
+      <div class="modal-footer">
+        <button id="btn-wizard-glossary" class="hud-btn">Open Glossary</button>
+        <button id="btn-wizard-ok" class="hud-btn primary">Got It — Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Between-Round Workshop / Result Modal -->
+  <div id="workshop-modal" class="modal-backdrop hidden">
+    <div class="scroll-panel workshop-card">
+      <div class="workshop-header">
+        <div>
+          <div class="wizard-tag" id="workshop-tag">STAGE COMPLETE</div>
+          <h2 id="workshop-title">Engineering Workshop</h2>
+        </div>
+        <div class="hud-pill accent-ep">
+          <span class="label">Available</span>
+          <strong id="workshop-ep-val">0 EP</strong>
+        </div>
+      </div>
+      <div class="debrief-box" id="workshop-debrief"></div>
+      <div class="upgrade-grid" id="upgrade-grid"></div>
+      <div class="modal-footer">
+        <button id="btn-workshop-retry" class="hud-btn">Replay Stage</button>
+        <button id="btn-workshop-next" class="hud-btn primary">Next Stage →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="scroll-panel glossary-card">
+      <div class="workshop-header" style="margin-bottom: 4px;">
+        <div>
+          <div class="wizard-tag">FIELD MANUAL · K–12 VOCABULARY</div>
+          <h2 style="margin: 2px 0 0;">Trebuchet Physics Glossary</h2>
+        </div>
+        <button id="btn-glossary-close" class="hud-btn">Close</button>
+      </div>
+      <div class="glossary-list" id="glossary-list"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

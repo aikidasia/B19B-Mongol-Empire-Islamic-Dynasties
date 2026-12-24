@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Sajó Bridge Blueprint — 1241 River-Crossing Engineering</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bp-bg: #08182b;
+      --bp-panel: rgba(9, 27, 48, 0.92);
+      --bp-panel-solid: #0b2038;
+      --bp-border: rgba(112, 202, 255, 0.36);
+      --bp-border-strong: rgba(145, 224, 255, 0.72);
+      --bp-text: #e6f4ff;
+      --bp-muted: #9bc7e6;
+      --bp-cyan: #38bdf8;
+      --bp-gold: #fbbf24;
+      --bp-safe: #34d399;
+      --bp-warn: #fbbf24;
+      --bp-crit: #ff6b6b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bp-bg);
+      color: var(--bp-text);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #blueprint-canvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .pointer-auto {
+      pointer-events: auto;
+    }
+
+    /* TOP HUD */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      background: var(--bp-panel);
+      border: 1px solid var(--bp-border);
+      border-radius: 8px;
+      box-shadow: 0 4px 18px rgba(0, 8, 20, 0.45);
+      backdrop-filter: blur(6px);
+    }
+
+    .scenario-strip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+    }
+
+    .plan-btn {
+      min-height: 36px;
+      padding: 5px 10px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--bp-muted);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .plan-btn:hover {
+      color: #fff;
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .plan-btn.active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--bp-cyan);
+      color: #fff;
+    }
+
+    .plan-btn .star-badge {
+      color: var(--bp-gold);
+      margin-left: 3px;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      flex-wrap: wrap;
+    }
+
+    .metric-box {
+      display: flex;
+      flex-direction: column;
+      min-width: 68px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--bp-muted);
+      text-transform: uppercase;
+    }
+
+    .metric-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #fff;
+      line-height: 1.25;
+    }
+
+    .metric-value.safe { color: var(--bp-safe); }
+    .metric-value.moderate { color: var(--bp-warn); }
+    .metric-value.critical { color: var(--bp-crit); }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      min-height: 38px;
+      min-width: 38px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--bp-border);
+      background: var(--bp-panel);
+      color: var(--bp-text);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--bp-cyan);
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    /* TUTORIAL BANNER */
+    #tutorial-banner {
+      align-self: center;
+      max-width: 580px;
+      width: calc(100% - 16px);
+      padding: 9px 14px;
+      margin-top: 8px;
+      margin-bottom: auto;
+      border: 1px solid var(--bp-cyan);
+      background: rgba(8, 28, 52, 0.94);
+      box-shadow: 0 6px 24px rgba(0, 12, 28, 0.6);
+      display: none;
+    }
+
+    #tutorial-banner.visible {
+      display: block;
+    }
+
+    .tut-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .tut-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--bp-cyan);
+      letter-spacing: 0.04em;
+    }
+
+    .tut-skip {
+      background: transparent;
+      border: 1px solid rgba(155, 199, 230, 0.35);
+      color: var(--bp-muted);
+      border-radius: 5px;
+      padding: 2px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .tut-body {
+      font-size: 13px;
+      line-height: 1.38;
+      color: var(--bp-text);
+      margin: 0 0 4px 0;
+    }
+
+    .tut-hint {
+      font-size: 12px;
+      color: var(--bp-gold);
+      margin: 0;
+    }
+
+    /* BOTTOM TOOLBAR */
+    #hud-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      flex-wrap: wrap;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      min-height: 44px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--bp-border);
+      background: rgba(12, 34, 60, 0.85);
+      color: var(--bp-text);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      transition: all 0.15s ease;
+    }
+
+    .tool-btn .tool-cost {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--bp-muted);
+    }
+
+    .tool-btn.active {
+      border-color: var(--bp-cyan);
+      background: rgba(56, 189, 248, 0.25);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .tool-btn.hidden {
+      display: none;
+    }
+
+    .controls-mid {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--bp-border);
+      background: rgba(8, 25, 46, 0.78);
+      font-size: 12px;
+    }
+
+    .control-pill.hidden {
+      display: none;
+    }
+
+    .control-pill input[type="range"] {
+      width: 78px;
+      accent-color: var(--bp-cyan);
+    }
+
+    .control-pill select {
+      background: #0d2642;
+      color: #fff;
+      border: 1px solid var(--bp-border);
+      border-radius: 5px;
+      padding: 3px 6px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+    }
+
+    .surge-toggle {
+      min-height: 36px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--bp-border);
+      background: rgba(12, 36, 64, 0.85);
+      color: var(--bp-muted);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .surge-toggle.active {
+      border-color: #38bdf8;
+      background: rgba(14, 116, 144, 0.45);
+      color: #e0f2fe;
+    }
+
+    .surge-toggle.hidden {
+      display: none;
+    }
+
+    .action-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+
+    .budget-readout {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .budget-label {
+      font-size: 10px;
+      color: var(--bp-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .budget-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .budget-val.over {
+      color: var(--bp-crit);
+    }
+
+    .primary-cta {
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1px solid #7dd3fc;
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+      color: #ffffff;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.5);
+    }
+
+    .primary-cta.pulse-guide {
+      animation: ctaPulse 1.3s infinite;
+    }
+
+    @keyframes ctaPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+      50% { box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); }
+    }
+
+    /* TITLE SCREEN OVERLAY */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(8, 26, 48, 0.52) 0%, rgba(5, 16, 30, 0.84) 100%);
+    }
+
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .title-folio {
+      max-width: 560px;
+      width: 100%;
+      padding: 28px 28px 24px;
+      background: rgba(9, 26, 46, 0.94);
+      border: 1.5px solid var(--bp-border-strong);
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0, 8, 20, 0.75);
+      text-align: center;
+      position: relative;
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--bp-cyan);
+      margin-bottom: 8px;
+    }
+
+    .title-heading {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.1;
+      margin: 0 0 8px 0;
+      color: #f0f9ff;
+      text-shadow: 0 2px 12px rgba(56, 189, 248, 0.35);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      color: var(--bp-muted);
+      margin: 0 0 18px 0;
+      line-height: 1.45;
+    }
+
+    .title-tags {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .title-tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--bp-border);
+      background: rgba(56, 189, 248, 0.1);
+      font-size: 12px;
+      color: #bae6fd;
+    }
+
+    #btn-start {
+      min-height: 48px;
+      padding: 12px 28px;
+      font-size: 15px;
+      width: 100%;
+      max-width: 280px;
+    }
+
+    /* MODALS (CONCEPT WIZARD, RESULT, GLOSSARY) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 12, 24, 0.76);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      max-width: 560px;
+      width: 100%;
+      max-height: min(86dvh, 660px);
+      overflow-y: auto;
+      background: var(--bp-panel-solid);
+      border: 1.5px solid var(--bp-border-strong);
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 18px 46px rgba(0, 6, 18, 0.8);
+    }
+
+    .modal-badge {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid var(--bp-cyan);
+      color: #bae6fd;
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 24px;
+      margin: 0 0 10px 0;
+      color: #fff;
+    }
+
+    .modal-section {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(15, 42, 72, 0.65);
+      border: 1px solid rgba(112, 202, 255, 0.22);
+    }
+
+    .modal-section h4 {
+      margin: 0 0 4px 0;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--bp-cyan);
+      text-transform: uppercase;
+    }
+
+    .modal-section p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--bp-text);
+    }
+
+    .formula-strip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--bp-gold);
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px dashed rgba(251, 191, 36, 0.45);
+      margin-bottom: 14px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .secondary-btn {
+      min-height: 44px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--bp-border);
+      background: rgba(16, 44, 74, 0.8);
+      color: var(--bp-text);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .glossary-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(112, 202, 255, 0.2);
+      background: rgba(12, 35, 60, 0.62);
+      margin-bottom: 8px;
+    }
+
+    .glossary-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .glossary-term {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .glossary-cat {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+    }
+
+    .glossary-desc {
+      font-size: 13px;
+      color: var(--bp-text);
+      margin: 0 0 4px 0;
+      line-height: 1.4;
+    }
+
+    .glossary-tip {
+      font-size: 12px;
+      color: var(--bp-gold);
+      margin: 0;
+    }
+
+    .stars-display {
+      font-size: 28px;
+      letter-spacing: 6px;
+      color: var(--bp-gold);
+      margin: 4px 0 10px;
+    }
+
+    #ui-layer.ui-hidden {
+      display: none;
+    }
+
+    /* COMPACT MOBILE & EDITOR PANE RESPONSIVENESS */
+    @media (max-width: 860px) {
+      .telemetry-strip {
+        gap: 8px;
+        padding: 5px 8px;
+      }
+      .metric-box {
+        min-width: 56px;
+      }
+      .metric-value {
+        font-size: 12px;
+      }
+      .tool-btn {
+        min-height: 44px;
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+    }
+
+    @media (max-height: 480px) {
+      .modal-card {
+        padding: 12px 16px;
+        max-height: 92dvh;
+      }
+      .modal-title {
+        font-size: 18px;
+        margin-bottom: 6px;
+      }
+      .modal-section {
+        padding: 6px 9px;
+        margin-bottom: 6px;
+      }
+      .modal-section p {
+        font-size: 12px;
+      }
+      .stars-display {
+        font-size: 20px;
+        margin: 2px 0 6px;
+      }
+      .modal-footer {
+        margin-top: 8px;
+      }
+      .title-folio {
+        padding: 14px 18px;
+      }
+      .title-heading {
+        font-size: 26px;
+      }
+      .title-sub {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-tags {
+        margin-bottom: 12px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      #hud-top {
+        gap: 6px;
+      }
+      .telemetry-strip {
+        width: 100%;
+        justify-content: space-between;
+      }
+      #hud-bottom {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .primary-cta {
+        padding: 8px 12px;
+        font-size: 12px;
+      }
+      .title-folio {
+        padding: 20px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="blueprint-canvas"></canvas>
+
+  <div id="ui-layer">
+    <!-- TOP HUD -->
+    <div id="hud-top">
+      <div class="hud-card scenario-strip pointer-auto" id="scenario-strip">
+        <button class="plan-btn active" data-scenario="0">PLAN I</button>
+        <button class="plan-btn" data-scenario="1">PLAN II</button>
+        <button class="plan-btn" data-scenario="2">PLAN III</button>
+      </div>
+
+      <div class="hud-card telemetry-strip pointer-auto" aria-label="Bridge Engineering Readouts">
+        <div class="metric-box">
+          <span class="metric-label">Load Cap</span>
+          <span class="metric-value" id="val-load">0 / 12t</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Drift</span>
+          <span class="metric-value" id="val-drift">0% / 28%</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Approach</span>
+          <span class="metric-value" id="val-angle">90°</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Safety</span>
+          <span class="metric-value" id="val-safety">0.00×</span>
+        </div>
+      </div>
+
+      <div class="hud-actions pointer-auto">
+        <button class="icon-btn" id="btn-glossary" title="Open Engineering Field Guide">Field Guide</button>
+        <button class="icon-btn" id="btn-clear" title="Clear Bridge">Clear</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Sound">Audio: On</button>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE TUTORIAL BANNER -->
+    <div class="hud-card pointer-auto" id="tutorial-banner">
+      <div class="tut-header">
+        <span class="tut-title" id="tut-title">Step 1 of 4</span>
+        <button class="tut-skip" id="btn-skip-tut">Skip Guide</button>
+      </div>
+      <p class="tut-body" id="tut-body"></p>
+      <p class="tut-hint" id="tut-hint"></p>
+    </div>
+
+    <!-- BOTTOM DRAFTING TOOLBAR -->
+    <div class="hud-card pointer-auto" id="hud-bottom">
+      <div class="tool-group">
+        <button class="tool-btn active" data-tool="pontoon" id="tool-pontoon">
+          <span>Pontoon</span>
+          <span class="tool-cost">14 pts</span>
+        </button>
+        <button class="tool-btn" data-tool="truss" id="tool-truss">
+          <span>Truss Span</span>
+          <span class="tool-cost">10 pts</span>
+        </button>
+        <button class="tool-btn hidden" data-tool="prefab" id="tool-prefab">
+          <span>Prefab Span</span>
+          <span class="tool-cost">18 pts</span>
+        </button>
+        <button class="tool-btn hidden" data-tool="cable" id="tool-cable">
+          <span>Anchor Cable</span>
+          <span class="tool-cost">8 pts</span>
+        </button>
+        <button class="tool-btn" data-tool="erase" id="tool-erase">
+          <span>Erase</span>
+          <span class="tool-cost">Refund</span>
+        </button>
+      </div>
+
+      <div class="controls-mid">
+        <div class="control-pill hidden" id="ctrl-angle">
+          <label for="slider-angle">Anchor:</label>
+          <input type="range" id="slider-angle" min="15" max="75" step="5" value="45">
+          <span id="val-cable-angle" style="font-family:'SpaceMono',monospace;min-width:30px;">45°</span>
+        </div>
+
+        <button class="surge-toggle hidden" id="btn-surge">Flood Surge: OFF</button>
+
+        <div class="control-pill hidden" id="ctrl-strategy">
+          <label for="sel-strategy">Strategy:</label>
+          <select id="sel-strategy">
+            <option value="main_direct">Direct Bridge</option>
+            <option value="main_angled">Angled Approach</option>
+            <option value="split_ford">Split + Flank-Ford</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="action-right">
+        <div class="budget-readout">
+          <span class="budget-label">BUDGET</span>
+          <span class="budget-val" id="val-budget">0 / 145</span>
+        </div>
+        <button class="primary-cta" id="btn-test">Run Stress Test</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay">
+    <div class="title-folio">
+      <div class="title-kicker">SAJÓ RIVER · APRIL 1241 · ENGINEERING LAB</div>
+      <h1 class="title-heading">Sajó Bridge Blueprint</h1>
+      <p class="title-sub">
+        Design pontoon truss bridges, angle upstream anchor cables against spring flood currents, and compare historic river-crossing strategies.
+      </p>
+      <div class="title-tags">
+        <span class="title-tag">Truss Geometry</span>
+        <span class="title-tag">Current Drift Vectors</span>
+        <span class="title-tag">Stress Testing</span>
+        <span class="title-tag">K-12 Field Guide</span>
+      </div>
+      <button class="primary-cta" id="btn-start">Start Engineering</button>
+    </div>
+  </div>
+
+  <!-- CONCEPT WIZARD MODAL -->
+  <div class="modal-backdrop" id="modal-concept">
+    <div class="modal-card">
+      <span class="modal-badge" id="concept-badge">CONCEPT</span>
+      <h2 class="modal-title" id="concept-title">Engineering Concept</h2>
+      <div class="modal-section">
+        <h4>What Is It? (Plain Language)</h4>
+        <p id="concept-plain"></p>
+      </div>
+      <div class="modal-section">
+        <h4>How to Use It on Your Blueprint</h4>
+        <p id="concept-apply"></p>
+      </div>
+      <div class="modal-section">
+        <h4>Real-World Engineering Connection</h4>
+        <p id="concept-real"></p>
+      </div>
+      <div class="formula-strip" id="concept-formula"></div>
+      <div class="modal-footer">
+        <button class="primary-cta" id="btn-concept-ok">Got It — Let's Build!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STRESS TEST RESULT MODAL -->
+  <div class="modal-backdrop" id="modal-result">
+    <div class="modal-card">
+      <span class="modal-badge" id="result-badge">STRESS TEST REPORT</span>
+      <h2 class="modal-title" id="result-title">Evaluation</h2>
+      <div class="stars-display" id="result-stars"></div>
+      <div class="modal-section">
+        <h4>Engineering Diagnosis</h4>
+        <p id="result-diagnosis"></p>
+      </div>
+      <div class="modal-section" id="result-history-box">
+        <h4>1241 Historical Context &amp; Strategy</h4>
+        <p id="result-history"></p>
+      </div>
+      <div class="modal-section" id="result-real-box">
+        <h4>Real-World Connection</h4>
+        <p id="result-real"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-btn" id="btn-result-retry">Adjust Blueprint</button>
+        <button class="primary-cta" id="btn-result-next">Next Scenario</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GLOSSARY / FIELD GUIDE MODAL -->
+  <div class="modal-backdrop" id="modal-glossary">
+    <div class="modal-card">
+      <span class="modal-badge">K-12 ACCESSIBLE VOCABULARY</span>
+      <h2 class="modal-title">Engineer's Field Guide</h2>
+      <div id="glossary-list"></div>
+      <div class="modal-footer">
+        <button class="primary-cta" id="btn-glossary-close">Close Field Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Canals of Wisdom — Baghdad House of Wisdom &amp; Irrigation</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralBold';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --indigo-deep: #0f1a30;
+      --indigo-panel: rgba(20, 33, 61, 0.94);
+      --indigo-card: rgba(26, 43, 78, 0.95);
+      --parchment: #f5efe0;
+      --parchment-dim: #dfd4bc;
+      --gold: #d4af37;
+      --gold-bright: #f2d06b;
+      --turquoise: #2ec4b6;
+      --turquoise-bright: #5ce1e6;
+      --amber: #f4a261;
+      --crimson: #e76f51;
+      --emerald: #4cc98a;
+      --font-display: 'SpectralBold', Georgia, serif;
+      --font-body: 'VarelaRound', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--indigo-deep);
+      font-family: var(--font-body);
+      color: var(--parchment);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Blueprint UI Overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--indigo-panel);
+      border: 1.5px solid var(--gold);
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(212, 175, 55, 0.2);
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(12, 22, 42, 0.72);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      border-radius: 8px;
+      padding: 5px 10px;
+      min-height: 38px;
+    }
+
+    .stat-pill.drought-active {
+      border-color: var(--amber);
+      background: rgba(90, 42, 16, 0.78);
+      animation: pulse-warn 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse-warn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 162, 97, 0.35); }
+      50% { box-shadow: 0 0 12px 2px rgba(244, 162, 97, 0.65); }
+    }
+
+    .stat-icon {
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .stat-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--parchment-dim);
+    }
+
+    .stat-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--parchment);
+      white-space: nowrap;
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--turquoise-bright);
+      margin-left: 3px;
+    }
+
+    .stat-sub.neg { color: var(--crimson); }
+    .stat-sub.pos { color: var(--emerald); }
+
+    .wisdom-pill {
+      min-width: 155px;
+    }
+
+    .wisdom-bar-track {
+      width: 96px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      margin-top: 2px;
+    }
+
+    .wisdom-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--turquoise), var(--gold-bright));
+      transition: width 0.25s ease;
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 6px 10px;
+      background: rgba(15, 26, 48, 0.9);
+      color: var(--gold-bright);
+      border: 1.5px solid var(--gold);
+      border-radius: 8px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover { background: rgba(46, 196, 182, 0.22); }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* Guided Tutorial Banner */
+    #mid-overlay {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      flex: 1;
+      width: 100%;
+      padding-bottom: 6px;
+      pointer-events: none;
+    }
+
+    #tutorial-banner {
+      align-self: center;
+      max-width: 580px;
+      width: calc(100% - 16px);
+      margin-top: 4px;
+      padding: 8px 12px;
+      background: linear-gradient(135deg, rgba(245, 239, 224, 0.96), rgba(233, 222, 196, 0.96));
+      color: #182644;
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tut-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tut-step {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #0b6e66;
+      margin-bottom: 2px;
+    }
+
+    .tut-title {
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: #14213d;
+      margin: 0 0 2px;
+    }
+
+    .tut-desc {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #253454;
+      margin: 0;
+    }
+
+    .tut-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #e7c454, #c59b27);
+      color: #14213d;
+      border: 1.5px solid #fff2c2;
+      border-radius: 8px;
+      padding: 8px 14px;
+      min-height: 38px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+      transition: transform 0.1s ease, filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-gold:hover { filter: brightness(1.08); }
+    .btn-gold:active { transform: scale(0.96); }
+
+    .btn-ghost {
+      background: transparent;
+      color: #3e4c6b;
+      border: 1px solid rgba(20, 33, 61, 0.35);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: var(--font-body);
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover { background: rgba(20, 33, 61, 0.08); }
+
+    /* Toast / Event Banner */
+    #toast-area {
+      align-self: center;
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-height: 24px;
+    }
+
+    .toast-pill {
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: rgba(15, 26, 48, 0.92);
+      border: 1.5px solid var(--turquoise);
+      color: var(--parchment);
+      font-size: 13px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      animation: fadeSlide 0.2s ease;
+    }
+
+    .toast-pill.warn {
+      border-color: var(--amber);
+      color: #ffe2c2;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Bottom Action & Endowment Bar */
+    #hud-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--indigo-panel);
+      border: 1.5px solid var(--gold);
+      border-radius: 10px;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .tool-group, .endow-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 6px 11px;
+      background: rgba(14, 24, 46, 0.88);
+      color: var(--parchment);
+      border: 1.5px solid rgba(212, 175, 55, 0.45);
+      border-radius: 8px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--turquoise-bright);
+      background: rgba(46, 196, 182, 0.16);
+    }
+
+    .tool-btn.active {
+      border-color: var(--turquoise-bright);
+      background: rgba(46, 196, 182, 0.28);
+      box-shadow: 0 0 12px rgba(46, 196, 182, 0.4);
+      color: #ffffff;
+    }
+
+    .tool-btn.highlight-pulse {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 14px rgba(242, 208, 107, 0.75);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .tool-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+    }
+
+    .tool-name {
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+
+    .tool-cost {
+      font-size: 11px;
+      color: var(--gold-bright);
+    }
+
+    .endow-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 5px 10px;
+      background: rgba(18, 34, 62, 0.92);
+      color: var(--parchment);
+      border: 1.5px solid rgba(212, 175, 55, 0.55);
+      border-radius: 8px;
+      font-family: var(--font-body);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .endow-btn:hover:not(:disabled) {
+      border-color: var(--gold-bright);
+      background: rgba(212, 175, 55, 0.18);
+    }
+
+    .endow-btn.watered {
+      border-color: var(--turquoise);
+    }
+
+    .endow-btn.grace {
+      border-color: var(--amber);
+    }
+
+    .endow-btn:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+
+    .endow-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+
+    .endow-btn.watered .endow-dot {
+      background: var(--turquoise-bright);
+      box-shadow: 0 0 6px var(--turquoise-bright);
+    }
+
+    .endow-btn.grace .endow-dot {
+      background: var(--amber);
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(15, 26, 48, 0.58) 0%, rgba(10, 18, 35, 0.86) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(160deg, rgba(20, 33, 61, 0.96), rgba(14, 24, 44, 0.98));
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 28px 26px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 0 0 4px rgba(212, 175, 55, 0.14);
+      position: relative;
+    }
+
+    .title-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 99px;
+      background: rgba(46, 196, 182, 0.16);
+      border: 1px solid var(--turquoise);
+      color: var(--turquoise-bright);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 5vw, 46px);
+      color: var(--parchment);
+      margin: 0 0 6px;
+      line-height: 1.1;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      color: var(--gold-bright);
+      margin: 0 0 16px;
+    }
+
+    .title-desc {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--parchment-dim);
+      margin: 0 0 22px;
+    }
+
+    .title-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-primary-lg {
+      background: linear-gradient(180deg, #35d4c5, #1e9c92);
+      color: #0b1629;
+      border: 2px solid #9df2eb;
+      border-radius: 10px;
+      padding: 13px 28px;
+      min-height: 48px;
+      font-family: var(--font-display);
+      font-size: 19px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(46, 196, 182, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary-lg:hover { filter: brightness(1.08); }
+    .btn-primary-lg:active { transform: scale(0.97); }
+
+    .btn-secondary-lg {
+      background: rgba(20, 33, 61, 0.85);
+      color: var(--gold-bright);
+      border: 1.5px solid var(--gold);
+      border-radius: 10px;
+      padding: 12px 18px;
+      min-height: 48px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* Educational & Endgame Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(10, 18, 35, 0.72);
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      max-width: 520px;
+      width: 100%;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: var(--parchment);
+      color: #182644;
+      border: 2.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 22px 22px 18px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #0b7a70;
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      color: #14213d;
+      margin: 0 0 10px;
+      line-height: 1.2;
+    }
+
+    .modal-body {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #243352;
+      margin: 0 0 14px;
+    }
+
+    .vocab-box {
+      background: rgba(20, 33, 61, 0.07);
+      border-left: 3.5px solid var(--turquoise);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #1b2a4a;
+    }
+
+    .vocab-box strong {
+      color: #0c5e57;
+    }
+
+    .modal-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+
+    .summary-stat {
+      background: rgba(20, 33, 61, 0.08);
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .summary-stat .s-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #4b5a78;
+    }
+
+    .summary-stat .s-num {
+      font-family: var(--font-display);
+      font-size: 22px;
+      color: #14213d;
+    }
+
+    /* Mobile / Narrow Responsive Adjustments */
+    @media (max-width: 780px) {
+      #ui-root {
+        padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+      }
+      #hud-top {
+        padding: 6px 8px;
+        padding-left: 52px; /* Leave clear space for top-left host Play menu on phones */
+        gap: 6px;
+      }
+      .stat-pill {
+        padding: 4px 7px;
+        min-height: 34px;
+      }
+      .stat-val { font-size: 13px; }
+      .wisdom-pill { min-width: 126px; }
+      .wisdom-bar-track { width: 72px; }
+      #hud-bottom {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .tool-btn, .endow-btn {
+        min-height: 44px;
+        padding: 5px 8px;
+      }
+      .tool-name { font-size: 12px; }
+      #tutorial-banner {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 8px 10px;
+      }
+      .tut-actions {
+        flex-direction: row;
+        justify-content: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <header id="hud-top" class="interactive hidden" aria-label="Baghdad Status">
+      <div class="hud-stats">
+        <div class="stat-pill" id="stat-treasury">
+          <span class="stat-icon" aria-hidden="true">🪙</span>
+          <div class="stat-text">
+            <span class="stat-label">Treasury</span>
+            <span class="stat-val"><span id="val-treasury">60</span>g <span id="val-income" class="stat-sub pos">+0/s</span></span>
+          </div>
+        </div>
+
+        <div class="stat-pill" id="stat-pop">
+          <span class="stat-icon" aria-hidden="true">🏘️</span>
+          <div class="stat-text">
+            <span class="stat-label">Population</span>
+            <span class="stat-val"><span id="val-pop">1,200</span> <span id="val-pop-delta" class="stat-sub pos">+0</span></span>
+          </div>
+        </div>
+
+        <div class="stat-pill wisdom-pill" id="stat-wisdom">
+          <span class="stat-icon" aria-hidden="true">📜</span>
+          <div class="stat-text">
+            <span class="stat-label">Wisdom <span id="val-wisdom-pct">0%</span></span>
+            <div class="wisdom-bar-track"><div id="wisdom-bar-fill" class="wisdom-bar-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="stat-pill" id="stat-weather">
+          <span class="stat-icon" id="icon-weather" aria-hidden="true">🌊</span>
+          <div class="stat-text">
+            <span class="stat-label" id="lbl-weather">Tigris Normal</span>
+            <span class="stat-val"><span id="val-flow">0/24</span> Flow</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btn-help" class="icon-btn" title="Vizier's Guide &amp; Glossary" aria-label="Guide">📖</button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio" aria-label="Mute">🔊</button>
+      </div>
+    </header>
+
+    <!-- Guided Tutorial Banner + Event Toasts -->
+    <div id="mid-overlay">
+      <div id="toast-area"></div>
+      <section id="tutorial-banner" class="interactive hidden" aria-live="polite">
+        <div class="tut-body">
+          <div class="tut-step" id="tut-step-label">Step 1 of 4</div>
+          <h2 class="tut-title" id="tut-title">Welcome, Chief Vizier!</h2>
+          <p class="tut-desc" id="tut-desc">Tap the glowing canal tile next to the Tigris River to rotate it and bring water to the first barley field.</p>
+        </div>
+        <div class="tut-actions">
+          <button id="btn-tut-next" class="btn-gold hidden">Continue</button>
+          <button id="btn-tut-skip" class="btn-ghost">Skip Tutorial</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Action & Endowment Bar -->
+    <footer id="hud-bottom" class="interactive hidden" aria-label="Tools and House of Wisdom">
+      <div class="tool-group">
+        <button id="tool-route" class="tool-btn active" data-tool="route">
+          <span>⚙️</span>
+          <span class="tool-meta">
+            <span class="tool-name">Route / Sluice</span>
+            <span class="tool-cost">Tap to turn</span>
+          </span>
+        </button>
+
+        <button id="tool-dredge" class="tool-btn" data-tool="dredge">
+          <span>⛏️</span>
+          <span class="tool-meta">
+            <span class="tool-name">Dredge Silt</span>
+            <span class="tool-cost" id="cost-dredge">15g</span>
+          </span>
+        </button>
+
+        <button id="tool-reinforce" class="tool-btn" data-tool="reinforce">
+          <span>🧱</span>
+          <span class="tool-meta">
+            <span class="tool-name">Stone Channel</span>
+            <span class="tool-cost">40g (-65% silt)</span>
+          </span>
+        </button>
+
+        <button id="btn-buy-ship" class="tool-btn">
+          <span>⛵</span>
+          <span class="tool-meta">
+            <span class="tool-name">Dredge Ship (<span id="val-ships">0</span>/3)</span>
+            <span class="tool-cost" id="cost-ship">65g Auto</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="endow-group" id="endow-group">
+        <button id="endow-library" class="endow-btn" data-inst="library">
+          <span class="endow-dot"></span>
+          <span class="tool-meta">
+            <span class="tool-name">Library Lv.<span id="lv-library">0</span></span>
+            <span class="tool-cost" id="cost-library">Fund 35g</span>
+          </span>
+        </button>
+
+        <button id="endow-observatory" class="endow-btn" data-inst="observatory">
+          <span class="endow-dot"></span>
+          <span class="tool-meta">
+            <span class="tool-name">Observatory Lv.<span id="lv-observatory">0</span></span>
+            <span class="tool-cost" id="cost-observatory">Fund 45g</span>
+          </span>
+        </button>
+
+        <button id="endow-hospital" class="endow-btn" data-inst="hospital">
+          <span class="endow-dot"></span>
+          <span class="tool-meta">
+            <span class="tool-name">Hospital Lv.<span id="lv-hospital">0</span></span>
+            <span class="tool-cost" id="cost-hospital">Fund 45g</span>
+          </span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-badge">Abbasid Baghdad • Interactive Simulation</div>
+      <h1 class="title-heading">Canals of Wisdom</h1>
+      <p class="title-sub">Chief Irrigation &amp; Endowment Vizier</p>
+      <p class="title-desc">
+        Route the waters of the Tigris River across Baghdad's geometric canal grid.
+        Irrigate barley fields for tax revenue, clear river silt, ration water through droughts,
+        and fund the House of Wisdom's Library, Observatory, and Hospital.
+      </p>
+      <div class="title-cta-row">
+        <button id="btn-start" class="btn-primary-lg">Begin Reign</button>
+        <button id="btn-start-skip" class="btn-secondary-lg">Play Without Tutorial</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Educational Pop-up Modal -->
+  <div id="edu-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-kicker" id="edu-kicker">Vizier's Briefing</div>
+      <h2 class="modal-title" id="edu-title">Understanding Silt Buildup</h2>
+      <p class="modal-body" id="edu-body"></p>
+      <div class="vocab-box" id="edu-vocab"></div>
+      <div class="modal-footer">
+        <button id="btn-edu-close" class="btn-gold">Got It — Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Endgame Modal -->
+  <div id="end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-kicker" id="end-kicker">Golden Age Complete</div>
+      <h2 class="modal-title" id="end-title">The House of Wisdom Flourishes!</h2>
+      <p class="modal-body" id="end-body"></p>
+      <div class="stats-grid">
+        <div class="summary-stat">
+          <div class="s-lbl">Peak Population</div>
+          <div class="s-num" id="end-pop">0</div>
+        </div>
+        <div class="summary-stat">
+          <div class="s-lbl">Wisdom Progress</div>
+          <div class="s-num" id="end-wisdom">100%</div>
+        </div>
+        <div class="summary-stat">
+          <div class="s-lbl">Canals Dredged</div>
+          <div class="s-num" id="end-dredged">0</div>
+        </div>
+        <div class="summary-stat">
+          <div class="s-lbl">Vizier Rank</div>
+          <div class="s-num" id="end-rank">Grand Vizier</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-endless" class="btn-ghost hidden">Continue Endless</button>
+        <button id="btn-restart" class="btn-gold">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

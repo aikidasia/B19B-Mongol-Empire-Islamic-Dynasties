@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Yangtze Grain Fleet</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --paper: #F4EFE6;
+      --paper-panel: rgba(248, 243, 232, 0.94);
+      --paper-deep: #E8DEC9;
+      --ink: #222624;
+      --ink-soft: #4A524E;
+      --crimson: #C0392B;
+      --crimson-dark: #96291D;
+      --gold: #D4AF37;
+      --gold-dark: #9E7B16;
+      --jade: #2E7D6B;
+      --jade-light: #3D9A85;
+      --border-ink: rgba(44, 48, 46, 0.28);
+      --shadow-ink: 0 8px 24px rgba(26, 28, 26, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Full-viewport UI overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(244, 239, 230, 0.32) 0%, rgba(28, 32, 30, 0.56) 100%);
+      pointer-events: auto;
+      transition: opacity 0.35s ease;
+    }
+
+    .title-scroll {
+      width: min(560px, 94vw);
+      background: linear-gradient(180deg, rgba(250, 246, 238, 0.97) 0%, rgba(241, 233, 217, 0.96) 100%);
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      box-shadow: 0 18px 44px rgba(18, 22, 20, 0.36), inset 0 0 0 4px rgba(212, 175, 55, 0.35);
+      padding: 26px 28px 24px;
+      text-align: center;
+      position: relative;
+    }
+
+    .seal-badge {
+      display: inline-block;
+      padding: 3px 12px;
+      border: 1.5px solid var(--crimson);
+      color: var(--crimson);
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      border-radius: 3px;
+      background: rgba(192, 57, 43, 0.06);
+      margin-bottom: 8px;
+    }
+
+    .title-scroll h1 {
+      margin: 4px 0 8px;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.1;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+    }
+
+    .title-subtitle {
+      margin: 0 auto 16px;
+      font-size: clamp(14px, 2.2vw, 17px);
+      line-height: 1.45;
+      color: var(--ink-soft);
+      max-width: 46ch;
+    }
+
+    .title-highlights {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 0 0 18px;
+      text-align: left;
+    }
+
+    .title-pill {
+      background: rgba(255, 255, 255, 0.6);
+      border: 1px solid var(--border-ink);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .title-pill strong {
+      display: block;
+      color: var(--crimson);
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 2px solid var(--gold);
+      background: linear-gradient(180deg, #CC4335 0%, var(--crimson) 60%, var(--crimson-dark) 100%);
+      color: #FFF9EC;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.04em;
+      padding: 12px 30px;
+      min-height: 48px;
+      border-radius: 7px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(150, 41, 29, 0.38);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1.5px solid var(--border-ink);
+      background: var(--paper-panel);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 8px 14px;
+      min-height: 40px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #FFFDF8;
+      border-color: var(--ink);
+    }
+
+    .title-meta {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+
+    .title-checkbox {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      min-height: 36px;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      background: var(--paper-panel);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 7px;
+      padding: 6px 12px;
+      box-shadow: 0 3px 10px rgba(20, 24, 22, 0.14);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: 100%;
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-metric {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-soft);
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .hud-value.silver {
+      color: var(--gold-dark);
+    }
+
+    .hud-value.flow-flood {
+      color: var(--crimson);
+    }
+
+    .hud-value.flow-low {
+      color: #8C5A1B;
+    }
+
+    .hud-value.flow-normal {
+      color: var(--jade);
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 26px;
+      background: var(--border-ink);
+    }
+
+    .hud-btn {
+      appearance: none;
+      background: var(--paper-panel);
+      border: 1.5px solid var(--border-ink);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 6px 11px;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 7px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(20, 24, 22, 0.12);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .hud-btn:hover {
+      background: #FFFDF8;
+      border-color: var(--ink);
+    }
+
+    .hud-btn.active {
+      background: var(--crimson);
+      color: #FFF8EA;
+      border-color: var(--gold);
+    }
+
+    /* Tutorial Banner */
+    #tutorial-banner {
+      align-self: center;
+      width: min(640px, 94vw);
+      background: linear-gradient(180deg, rgba(255, 250, 240, 0.97), rgba(244, 236, 219, 0.96));
+      border: 2px solid var(--crimson);
+      border-radius: 8px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow-ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    .tutorial-copy {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tutorial-step-tag {
+      display: inline-block;
+      background: var(--crimson);
+      color: #FFF8EA;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 3px;
+      margin-bottom: 3px;
+    }
+
+    .tutorial-text {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    /* Bottom Dispatch Bar */
+    #bottom-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    #status-toast {
+      background: rgba(34, 38, 36, 0.88);
+      color: #FBF6EC;
+      border: 1px solid rgba(212, 175, 55, 0.65);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      transition: opacity 0.25s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    #dispatch-bar {
+      background: var(--paper-panel);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 9px;
+      padding: 7px 10px;
+      box-shadow: 0 4px 16px rgba(20, 24, 22, 0.18);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 96vw;
+    }
+
+    .barge-btn {
+      appearance: none;
+      border: 1.5px solid var(--border-ink);
+      background: rgba(255, 253, 248, 0.85);
+      border-radius: 7px;
+      padding: 6px 12px;
+      min-height: 48px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      text-align: left;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+      transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+    }
+
+    .barge-btn.selected {
+      border: 2px solid var(--crimson);
+      background: rgba(192, 57, 43, 0.1);
+      box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.5);
+    }
+
+    .barge-btn:active {
+      transform: scale(0.98);
+    }
+
+    .barge-icon-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 2px solid var(--gold);
+    }
+
+    .barge-icon-dot.light {
+      background: var(--crimson);
+    }
+
+    .barge-icon-dot.heavy {
+      background: #7B1E14;
+      width: 18px;
+      height: 18px;
+    }
+
+    .barge-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .barge-title {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .barge-stats {
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .dispatch-hint {
+      font-size: 13px;
+      color: var(--ink-soft);
+      padding: 0 6px;
+      max-width: 240px;
+      line-height: 1.25;
+    }
+
+    /* Modals (Concept Pop-Up, Glossary, Victory/Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(24, 28, 26, 0.56);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(540px, 94vw);
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #FCF8F0 0%, #F1E8D6 100%);
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      box-shadow: 0 18px 42px rgba(14, 18, 16, 0.42), inset 0 0 0 3px rgba(212, 175, 55, 0.32);
+      padding: 22px 24px 20px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .modal-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--crimson);
+      margin-bottom: 3px;
+    }
+
+    .modal-card h2 {
+      margin: 0;
+      font-size: clamp(21px, 3.2vw, 26px);
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    .modal-def {
+      background: rgba(255, 255, 255, 0.72);
+      border-left: 4px solid var(--crimson);
+      border-radius: 4px;
+      padding: 10px 12px;
+      margin: 12px 0;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .modal-body {
+      margin: 0 0 12px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink);
+    }
+
+    .real-world-box {
+      background: rgba(46, 125, 107, 0.1);
+      border: 1px solid rgba(46, 125, 107, 0.35);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin: 12px 0 16px;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .real-world-box strong {
+      color: var(--jade);
+      display: block;
+      margin-bottom: 2px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .glossary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+
+    .glossary-item {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--border-ink);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .glossary-item dt {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--crimson);
+      margin-bottom: 3px;
+    }
+
+    .glossary-item dd {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+
+    .summary-stat {
+      background: rgba(255, 255, 255, 0.7);
+      border: 1px solid var(--border-ink);
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .summary-stat span {
+      display: block;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-soft);
+    }
+
+    .summary-stat strong {
+      font-size: 22px;
+      color: var(--ink);
+    }
+
+    /* Mobile & Compact Viewport Refinements */
+    @media (max-width: 760px) {
+      .title-highlights {
+        grid-template-columns: 1fr;
+      }
+      .hud-card {
+        padding: 5px 9px;
+        gap: 7px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .dispatch-hint {
+        display: none;
+      }
+      .barge-btn {
+        padding: 5px 9px;
+        min-height: 44px;
+      }
+      .barge-title {
+        font-size: 13px;
+      }
+      .barge-stats {
+        font-size: 11px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .title-scroll {
+        padding: 14px 18px;
+      }
+      .title-highlights {
+        display: none;
+      }
+      .hud-card {
+        padding: 4px 8px;
+      }
+      .hud-btn {
+        min-height: 36px;
+        min-width: 36px;
+        padding: 4px 8px;
+        font-size: 13px;
+      }
+      #tutorial-banner {
+        padding: 6px 10px;
+      }
+      #dispatch-bar {
+        padding: 4px 8px;
+      }
+      .barge-btn {
+        min-height: 38px;
+        padding: 4px 8px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Title Screen Overlay (over live animated canal map) -->
+  <div id="title-overlay">
+    <div class="title-scroll">
+      <div class="seal-badge">Yangtze Transport Commissioner</div>
+      <h1>Yangtze Grain Fleet</h1>
+      <p class="title-subtitle">
+        Command Grand Canal grain barges, schedule water-level lock gates, and keep three northern river fortresses supplied through all four seasons.
+      </p>
+      <div class="title-highlights">
+        <div class="title-pill">
+          <strong>Route &amp; Tonnage</strong>
+          Balance swift light skiffs against heavy cargo barges.
+        </div>
+        <div class="title-pill">
+          <strong>Lock Scheduling</strong>
+          Switch locks to Timed Cycle to tame summer flood surges.
+        </div>
+        <div class="title-pill">
+          <strong>Dredge &amp; Budget</strong>
+          Spend Silver wisely to clear silted canals or use bypasses.
+        </div>
+      </div>
+      <button id="btn-start-campaign" class="btn-primary" type="button">Begin Campaign</button>
+      <div class="title-meta">
+        <label class="title-checkbox">
+          <input id="chk-tutorial" type="checkbox" checked>
+          <span>Guided K–12 Tutorial</span>
+        </label>
+        <span id="title-best-record">Best Score: 0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gameplay HUD Layer -->
+  <div id="ui-layer" class="hidden">
+    <div>
+      <div id="top-hud">
+        <div class="hud-group interactive">
+          <div class="hud-card">
+            <div class="hud-metric">
+              <span class="hud-label">Season</span>
+              <span id="hud-season" class="hud-value">Spring · Day 1/120</span>
+            </div>
+            <div class="hud-divider"></div>
+            <div class="hud-metric">
+              <span class="hud-label">River Flow</span>
+              <span id="hud-flow" class="hud-value flow-normal">Moderate (1.0x)</span>
+            </div>
+            <div class="hud-divider"></div>
+            <div class="hud-metric">
+              <span class="hud-label">Silver Reserves</span>
+              <span id="hud-silver" class="hud-value silver">120 Ag</span>
+            </div>
+            <div class="hud-divider"></div>
+            <div class="hud-metric">
+              <span class="hud-label">Deliveries</span>
+              <span id="hud-deliveries" class="hud-value">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group interactive">
+          <button id="btn-speed" class="hud-btn" type="button" title="Toggle simulation speed">1x</button>
+          <button id="btn-pause" class="hud-btn" type="button" title="Pause or resume">Pause</button>
+          <button id="btn-glossary" class="hud-btn" type="button" title="Open logistics glossary">Guide</button>
+          <button id="btn-mute" class="hud-btn" type="button" title="Mute or unmute audio">Sound</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bottom-hud">
+      <!-- Interactive Tutorial Banner -->
+      <div id="tutorial-banner" class="interactive hidden">
+        <div class="tutorial-copy">
+          <span id="tutorial-step-label" class="tutorial-step-tag">Step 1 of 3</span>
+          <p id="tutorial-step-text" class="tutorial-text"></p>
+        </div>
+        <button id="btn-skip-tutorial" class="btn-secondary" type="button">Skip</button>
+      </div>
+      <div id="status-toast" class="hidden"></div>
+      <div id="dispatch-bar" class="interactive">
+        <button id="btn-barge-light" class="barge-btn selected" type="button">
+          <span class="barge-icon-dot light"></span>
+          <span class="barge-meta">
+            <span class="barge-title">Light Skiff · 15 Ag</span>
+            <span class="barge-stats">+22% Grain · Fast · Shallow Draft</span>
+          </span>
+        </button>
+        <button id="btn-barge-heavy" class="barge-btn" type="button">
+          <span class="barge-icon-dot heavy"></span>
+          <span class="barge-meta">
+            <span class="barge-title">Heavy Barge · 25 Ag</span>
+            <span class="barge-stats">+45% Grain · Deep Draft · High Yield</span>
+          </span>
+        </button>
+        <div id="dispatch-hint" class="dispatch-hint">
+          Click any northern fortress to dispatch a grain barge. Click lock gates to schedule flow.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Automatic Concept Pop-Up Modal -->
+  <div id="concept-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div id="concept-kicker" class="modal-kicker">Logistics Concept</div>
+          <h2 id="concept-title">Canal Lock Gates</h2>
+        </div>
+      </div>
+      <div id="concept-definition" class="modal-def"></div>
+      <p id="concept-body" class="modal-body"></p>
+      <div class="real-world-box">
+        <strong>Real-World Connection</strong>
+        <span id="concept-realworld"></span>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-concept-ok" class="btn-primary" type="button">Got It — Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary / Field Guide Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">Commissioner's Field Guide</div>
+          <h2>Canal Logistics Glossary</h2>
+        </div>
+        <button id="btn-glossary-close" class="btn-secondary" type="button">Close</button>
+      </div>
+      <p class="modal-body">
+        Plain-language definitions of historical river engineering and modern supply-chain terms used in this simulation.
+      </p>
+      <dl id="glossary-list" class="glossary-list"></dl>
+      <div class="modal-actions">
+        <button id="btn-glossary-resume" class="btn-primary" type="button">Return to Map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Modal -->
+  <div id="gameover-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div id="gameover-kicker" class="modal-kicker">Campaign Complete</div>
+          <h2 id="gameover-title">Imperial Commendation</h2>
+        </div>
+      </div>
+      <p id="gameover-body" class="modal-body"></p>
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <span>Final Score</span>
+          <strong id="summary-score">0</strong>
+        </div>
+        <div class="summary-stat">
+          <span>Grain Deliveries</span>
+          <strong id="summary-deliveries">0</strong>
+        </div>
+        <div class="summary-stat">
+          <span>Silver Earned</span>
+          <strong id="summary-silver">0 Ag</strong>
+        </div>
+        <div class="summary-stat">
+          <span>Days Sustained</span>
+          <strong id="summary-days">0 / 120</strong>
+        </div>
+      </div>
+      <div class="real-world-box">
+        <strong>Supply-Chain Reflection</strong>
+        <span id="gameover-reflection"></span>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-play-again" class="btn-primary" type="button">New Campaign</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
