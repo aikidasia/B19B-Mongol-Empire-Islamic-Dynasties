@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Sluicekeepers of Angkor</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --sand-dark: #2a2117;
+      --sand-mid: #433423;
+      --sand-warm: #c9a66b;
+      --sand-light: #f4e6c8;
+      --gold: #f0b849;
+      --gold-bright: #ffd978;
+      --jade: #1e8c7a;
+      --jade-bright: #33c4aa;
+      --emerald: #2d8a4e;
+      --alert: #e85a3c;
+      --warn: #f2a93b;
+      --panel-bg: rgba(31, 24, 17, 0.88);
+      --panel-border: rgba(217, 178, 108, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b2418;
+      font-family: 'VarelaRound', system-ui, -apple-system, sans-serif;
+      color: var(--sand-light);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Full-screen UI overlay container */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Telemetry HUD */
+    #hud-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--sand-warm);
+      line-height: 1.1;
+    }
+
+    .hud-value {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--sand-light);
+      line-height: 1.15;
+    }
+
+    .hud-sub {
+      font-size: 12px;
+      color: #d6c8a8;
+      line-height: 1.15;
+    }
+
+    .season-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--jade-bright);
+      box-shadow: 0 0 8px var(--jade-bright);
+      flex-shrink: 0;
+    }
+    .season-dot.cloudburst {
+      background: #48b8ff;
+      box-shadow: 0 0 10px #48b8ff;
+    }
+    .season-dot.dry {
+      background: var(--warn);
+      box-shadow: 0 0 8px var(--warn);
+    }
+    .season-dot.festival {
+      background: var(--gold-bright);
+      box-shadow: 0 0 10px var(--gold-bright);
+    }
+
+    .budget-in { color: #5ee3cf; font-weight: 700; }
+    .budget-out { color: #f6ba6f; font-weight: 700; }
+    .budget-net-pos { color: #6ef0b4; }
+    .budget-net-neg { color: #ff8c69; }
+
+    .harvest-sheaves {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .sheaf {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1.5px solid var(--sand-warm);
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: transparent;
+      transition: transform 0.25s ease, background 0.25s ease;
+    }
+    .sheaf.earned {
+      background: linear-gradient(135deg, #ffd978, #d99126);
+      border-color: #fff2bd;
+      color: #362208;
+      transform: scale(1.1);
+    }
+
+    .integrity-stones {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+    }
+    .stone-pip {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #4cd49a;
+      border: 1px solid #d4f8e8;
+    }
+    .stone-pip.broken {
+      background: #5c3329;
+      border-color: #a65744;
+    }
+
+    /* HUD Action Buttons */
+    .hud-btn {
+      background: linear-gradient(180deg, #4b3a27, #322619);
+      color: var(--sand-light);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 9px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .hud-btn:hover {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, #5d4830, #3e2f1f);
+    }
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+    .hud-btn.active {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, #256e62, #174c44);
+      color: #fff;
+    }
+
+    /* Alert Toast Banner (non-blocking) */
+    #alert-banner {
+      align-self: center;
+      background: rgba(155, 38, 22, 0.92);
+      border: 2px solid #ffb38a;
+      color: #fff6e8;
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      margin-top: 6px;
+      text-align: center;
+      max-width: 92vw;
+    }
+    #alert-banner.good {
+      background: rgba(24, 102, 74, 0.94);
+      border-color: #9bf5ce;
+    }
+
+    /* Interactive Tutorial Dock (bottom) */
+    #tutorial-dock {
+      align-self: center;
+      width: min(620px, 94vw);
+      background: linear-gradient(180deg, rgba(44, 34, 23, 0.96), rgba(29, 22, 15, 0.96));
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .tut-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tut-step-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold-bright);
+      margin-bottom: 2px;
+    }
+
+    .tut-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff6df;
+      margin: 0 0 3px 0;
+    }
+
+    .tut-text {
+      font-size: 14px;
+      line-height: 1.35;
+      color: #e6dac0;
+      margin: 0;
+    }
+
+    .tut-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Primary & Secondary Buttons */
+    .btn-primary {
+      background: linear-gradient(180deg, #e7b14a, #b87b1e);
+      color: #241604;
+      border: 1.5px solid #ffe59e;
+      border-radius: 10px;
+      padding: 10px 20px;
+      min-height: 44px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      background: rgba(65, 50, 34, 0.9);
+      color: var(--sand-light);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      min-height: 40px;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-secondary:hover {
+      border-color: var(--gold);
+    }
+
+    /* Center Overlays (Title, Educational Popup, Glossary, Summary) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 14, 10, 0.56);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.title-mode {
+      background: radial-gradient(circle at center, rgba(19, 24, 17, 0.38) 0%, rgba(15, 13, 9, 0.72) 100%);
+    }
+
+    .card {
+      width: min(520px, 94vw);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(45, 35, 24, 0.97), rgba(28, 22, 15, 0.98));
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72);
+      text-align: center;
+    }
+
+    .card-kicker {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--jade-bright);
+      margin-bottom: 6px;
+    }
+
+    .card-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(26px, 5vw, 38px);
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin: 0 0 8px 0;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+      line-height: 1.12;
+    }
+
+    .card-subtitle {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #eadfc8;
+      margin: 0 0 16px 0;
+    }
+
+    .feature-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 0 0 18px 0;
+      text-align: left;
+    }
+
+    .feature-chip {
+      background: rgba(255, 244, 214, 0.06);
+      border: 1px solid rgba(217, 178, 108, 0.35);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .feature-chip strong {
+      display: block;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--gold-bright);
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+    .feature-chip span {
+      font-size: 12px;
+      color: #d8ccb2;
+      line-height: 1.3;
+      display: block;
+    }
+
+    .real-world-box {
+      background: rgba(30, 140, 122, 0.18);
+      border: 1px solid rgba(51, 196, 170, 0.5);
+      border-radius: 10px;
+      padding: 10px 14px;
+      text-align: left;
+      margin: 12px 0 18px 0;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: #d8f8f0;
+    }
+    .real-world-box strong {
+      color: #79f2db;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* Glossary List */
+    .glossary-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      text-align: left;
+      margin: 12px 0 18px 0;
+    }
+    .glossary-item {
+      background: rgba(255, 244, 214, 0.06);
+      border: 1px solid rgba(217, 178, 108, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .glossary-term {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+    .glossary-def {
+      font-size: 13.5px;
+      color: #eadfc8;
+      margin-top: 2px;
+      line-height: 1.38;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px 0;
+    }
+    .stat-box {
+      background: rgba(255, 244, 214, 0.07);
+      border: 1px solid rgba(217, 178, 108, 0.4);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+    .stat-box .num {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+    .stat-box .lbl {
+      font-size: 12px;
+      color: #d8ccb2;
+    }
+
+    /* Responsive tweaks for compact phones */
+    @media (max-width: 720px) {
+      #ui-root {
+        padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .hud-sub {
+        font-size: 11px;
+      }
+      .hud-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 5px 9px;
+        font-size: 12px;
+      }
+      .feature-strip {
+        grid-template-columns: 1fr;
+      }
+      #tutorial-dock {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      .tut-actions {
+        flex-direction: row;
+        justify-content: flex-end;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <div style="display:flex;flex-direction:column;align-items:stretch;width:100%;">
+      <!-- Top Hydraulic Telemetry Bar -->
+      <header id="hud-top" class="hidden">
+        <div class="hud-group">
+          <div class="hud-pill interactive" id="pill-season" title="Current Angkor Season &amp; Upcoming Forecast">
+            <span class="season-dot" id="hud-season-dot"></span>
+            <div>
+              <div class="hud-label" id="hud-day-label">DAY 1 / 100</div>
+              <div class="hud-value" id="hud-season-name">Early Monsoon</div>
+              <div class="hud-sub" id="hud-forecast">Next: Heavy Rain</div>
+            </div>
+          </div>
+
+          <div class="hud-pill interactive" id="pill-budget" title="Water Budget: River Inflow vs Total Outflow">
+            <div>
+              <div class="hud-label">WATER BUDGET</div>
+              <div class="hud-value">
+                <span class="budget-in" id="hud-inflow">+26</span>
+                <span style="color:#8c7a60;font-size:13px;"> / </span>
+                <span class="budget-out" id="hud-outflow">-12</span>
+                <span style="font-size:12px;color:#c9b897;"> L/s</span>
+              </div>
+              <div class="hud-sub" id="hud-net">Net: +14 L/s (Filling)</div>
+            </div>
+          </div>
+
+          <div class="hud-pill interactive" id="pill-harvest" title="Annual Rice Harvests &amp; Levee Integrity">
+            <div>
+              <div class="hud-label">HARVESTS &amp; LEVEES</div>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:2px;">
+                <div class="harvest-sheaves" id="hud-harvests">
+                  <span class="sheaf" data-idx="0">★</span>
+                  <span class="sheaf" data-idx="1">★</span>
+                  <span class="sheaf" data-idx="2">★</span>
+                </div>
+                <div class="integrity-stones" id="hud-levee" title="Levee Integrity">
+                  <span class="stone-pip"></span>
+                  <span class="stone-pip"></span>
+                  <span class="stone-pip"></span>
+                </div>
+                <span class="hud-value" id="hud-score" style="color:var(--gold-bright);">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group interactive">
+          <button class="hud-btn" id="btn-pause" type="button" aria-label="Pause or Resume">Pause</button>
+          <button class="hud-btn" id="btn-speed" type="button" aria-label="Toggle Speed">1x</button>
+          <button class="hud-btn" id="btn-glossary" type="button" aria-label="Open Hydraulic Glossary">Glossary</button>
+          <button class="hud-btn" id="btn-mute" type="button" aria-label="Toggle Audio">Sound</button>
+        </div>
+      </header>
+
+      <!-- Non-blocking Alert Banner -->
+      <div id="alert-banner" class="hidden"></div>
+    </div>
+
+    <!-- Interactive Onboarding Tutorial Dock -->
+    <section id="tutorial-dock" class="interactive hidden" aria-live="polite">
+      <div class="tut-body">
+        <div class="tut-step-tag" id="tut-step-tag">ROYAL ENGINEER TRAINING • STEP 1 OF 4</div>
+        <h2 class="tut-title" id="tut-title">Welcome to Angkor's Baray Network</h2>
+        <p class="tut-text" id="tut-text">Mountain river water enters from the north. Open sluice gates to fill the reservoirs and water the rice paddies.</p>
+      </div>
+      <div class="tut-actions">
+        <button class="btn-primary" id="btn-tut-next" type="button">Next</button>
+        <button class="btn-secondary" id="btn-tut-skip" type="button">Skip</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="modal-title" class="modal-backdrop title-mode">
+    <div class="card">
+      <div class="card-kicker">Khmer Empire Hydraulic Engineering</div>
+      <h1 class="card-title">Sluicekeepers of Angkor</h1>
+      <p class="card-subtitle">
+        Command Angkor's ancient sandstone sluices, vast reservoirs (<em>barays</em>), and emerald rice canals through monsoon floods and dry seasons to earn three annual harvests and host the Water Festival!
+      </p>
+      <div class="feature-strip">
+        <div class="feature-chip">
+          <strong>Store Monsoon Rain</strong>
+          <span>Fill the West &amp; East Barays before the dry season arrives.</span>
+        </div>
+        <div class="feature-chip">
+          <strong>Prevent Breaches</strong>
+          <span>Open the Emergency Spillway when reservoirs near capacity.</span>
+        </div>
+        <div class="feature-chip">
+          <strong>3 Rice Harvests</strong>
+          <span>Ration water to paddies to trigger the Water Festival Regatta.</span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-start" type="button">Begin Royal Duty</button>
+        <button class="btn-secondary" id="btn-title-glossary" type="button">Hydraulic Glossary</button>
+      </div>
+      <div id="title-best-score" style="margin-top:12px;font-size:13px;color:var(--sand-warm);"></div>
+    </div>
+  </div>
+
+  <!-- Contextual Educational Pop-Up Modal -->
+  <div id="modal-popup" class="modal-backdrop hidden">
+    <div class="card">
+      <div class="card-kicker" id="popup-kicker">Hydraulic Briefing</div>
+      <h2 class="card-title" id="popup-title" style="font-size:26px;">Monsoon Cloudburst!</h2>
+      <p class="card-subtitle" id="popup-body"></p>
+      <div class="real-world-box" id="popup-realworld"></div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-popup-ok" type="button">Got It — Resume</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="modal-glossary" class="modal-backdrop hidden">
+    <div class="card">
+      <div class="card-kicker">K–12 Engineering Reference</div>
+      <h2 class="card-title" style="font-size:26px;">Hydraulic Glossary</h2>
+      <div class="glossary-list" id="glossary-list"></div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-glossary-close" type="button">Close Glossary</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Year-End / Water Festival / Game Over Modal -->
+  <div id="modal-summary" class="modal-backdrop hidden">
+    <div class="card">
+      <div class="card-kicker" id="summary-kicker">Annual Royal Chronicle</div>
+      <h2 class="card-title" id="summary-title" style="font-size:28px;">Water Festival Regatta!</h2>
+      <p class="card-subtitle" id="summary-body"></p>
+      <div class="summary-stats">
+        <div class="stat-box">
+          <div class="num" id="sum-harvests">3 / 3</div>
+          <div class="lbl">Rice Harvests</div>
+        </div>
+        <div class="stat-box">
+          <div class="num" id="sum-score">0</div>
+          <div class="lbl">Royal Score</div>
+        </div>
+        <div class="stat-box">
+          <div class="num" id="sum-best">0</div>
+          <div class="lbl">Best Score</div>
+        </div>
+      </div>
+      <div class="real-world-box" id="summary-lesson"></div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-restart" type="button">Play New Year</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Red Sea Spice Winds — Fatimid Maritime Trade</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Diegetic Maritime UI Overlay -->
+  <div id="ui-layer" aria-live="polite">
+    <!-- Top HUD Bar (hidden on Title) -->
+    <header id="hud-top" class="hud-bar hidden">
+      <div class="hud-group hud-stats">
+        <div class="stat-pill" id="stat-treasury" title="Treasury in Gold Ducats">
+          <span class="stat-label">Treasury</span>
+          <span class="stat-value mono" id="val-treasury">300</span>
+          <span class="stat-unit">Ducats</span>
+        </div>
+        <div class="stat-pill" id="stat-calendar" title="Current Season and Month">
+          <span class="stat-label" id="val-season">Season 1</span>
+          <span class="stat-value" id="val-month">Jan</span>
+          <div class="month-track"><div class="month-fill" id="month-fill"></div></div>
+        </div>
+        <div class="stat-pill hide-xs" id="stat-efficiency" title="Trade Corridor Efficiency">
+          <span class="stat-label">Efficiency</span>
+          <span class="stat-value mono" id="val-efficiency">100%</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-controls">
+        <div class="speed-group" role="group" aria-label="Simulation speed">
+          <button type="button" class="brass-btn icon-btn" id="btn-pause" title="Pause / Resume" aria-label="Pause or resume">||</button>
+          <button type="button" class="brass-btn icon-btn active" id="btn-speed-1" title="Normal speed">1×</button>
+          <button type="button" class="brass-btn icon-btn" id="btn-speed-2" title="Fast speed">2×</button>
+        </div>
+        <button type="button" class="brass-btn" id="btn-glossary" title="Open Trade Glossary">Glossary</button>
+        <button type="button" class="brass-btn" id="btn-mute" title="Toggle Audio" aria-label="Toggle audio">Sound: On</button>
+      </div>
+    </header>
+
+    <!-- Interactive Monsoon Wind Dial (right side on desktop, compact top-right below bar on portrait) -->
+    <aside id="wind-dial-card" class="brass-panel hidden" role="button" tabindex="0" aria-label="Monsoon Wind Dial — tap to learn about seasonal winds">
+      <div class="wind-dial-header">
+        <span class="eyebrow">Monsoon Dial</span>
+        <span class="info-dot" aria-hidden="true">?</span>
+      </div>
+      <div class="wind-svg-wrap">
+        <svg id="wind-dial-svg" viewBox="0 0 140 140" width="116" height="116" aria-hidden="true">
+          <defs>
+            <radialGradient id="dialFace" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="#fdf4dc" />
+              <stop offset="72%" stop-color="#e9d29c" />
+              <stop offset="100%" stop-color="#c39a4b" />
+            </radialGradient>
+            <linearGradient id="brassRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f2cf7e" />
+              <stop offset="50%" stop-color="#a67222" />
+              <stop offset="100%" stop-color="#e3b859" />
+            </linearGradient>
+          </defs>
+          <circle cx="70" cy="70" r="65" fill="url(#brassRing)" stroke="#4c310f" stroke-width="2.5" />
+          <circle cx="70" cy="70" r="57" fill="url(#dialFace)" stroke="#7a5318" stroke-width="1.5" />
+          <!-- SW Monsoon Favorable Arc (Bottom-Left to Top-Right tailwind) -->
+          <path d="M 70 17 A 53 53 0 0 1 118 48" fill="none" stroke="#1b6b5c" stroke-width="7" stroke-linecap="round" opacity="0.55" />
+          <!-- NE Monsoon Headwind Arc -->
+          <path d="M 70 123 A 53 53 0 0 1 22 92" fill="none" stroke="#9e3a28" stroke-width="7" stroke-linecap="round" opacity="0.55" />
+          <!-- Compass ticks -->
+          <g stroke="#5e3e17" stroke-width="1.5">
+            <line x1="70" y1="15" x2="70" y2="23" />
+            <line x1="70" y1="117" x2="70" y2="125" />
+            <line x1="15" y1="70" x2="23" y2="70" />
+            <line x1="117" y1="70" x2="125" y2="70" />
+          </g>
+          <text x="70" y="33" text-anchor="middle" font-size="11" font-weight="700" fill="#153b6e">N</text>
+          <text x="70" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#5e3e17">S</text>
+          <text x="109" y="74" text-anchor="middle" font-size="10" font-weight="700" fill="#5e3e17">E</text>
+          <text x="31" y="74" text-anchor="middle" font-size="10" font-weight="700" fill="#5e3e17">W</text>
+          <!-- Rotating Wind Needle -->
+          <g id="wind-needle" transform="rotate(0 70 70)">
+            <polygon points="70,22 76,70 70,82 64,70" fill="#153b6e" stroke="#f7e8c0" stroke-width="1" />
+            <polygon points="70,114 75,70 70,64 65,70" fill="#b8442a" />
+            <circle cx="70" cy="70" r="6" fill="#d9a84e" stroke="#3c250a" stroke-width="1.5" />
+          </g>
+        </svg>
+      </div>
+      <div class="wind-readout">
+        <div class="wind-phase" id="wind-phase">NE Monsoon</div>
+        <div class="wind-effect mono" id="wind-effect">Dhow 0.70×</div>
+        <div class="wind-forecast hidden" id="wind-forecast"></div>
+      </div>
+    </aside>
+
+    <!-- Active Logistics Tools Badge Strip -->
+    <div id="tools-strip" class="hidden" aria-label="Unlocked Logistics Tools"></div>
+
+    <!-- Interactive Tutorial Coach Banner -->
+    <section id="tutorial-banner" class="parchment-banner hidden" role="region" aria-label="Interactive Tutorial">
+      <div class="tutorial-top">
+        <span class="tutorial-step-badge" id="tut-step-badge">Step 1 of 5</span>
+        <button type="button" class="text-link-btn" id="btn-skip-tutorial">Skip Tutorial</button>
+      </div>
+      <h3 id="tut-title">Read the Monsoon Wind Dial</h3>
+      <p id="tut-body">Tap the brass Monsoon Dial on the right to see how seasonal winds speed up or slow down Red Sea dhows.</p>
+      <div class="tutorial-action-row" id="tut-action-row"></div>
+    </section>
+
+    <!-- Bottom Trade Dispatch Bar -->
+    <footer id="hud-bottom" class="dispatch-dock hidden" aria-label="Trade Route Dispatch Controls">
+      <div class="port-card" id="card-aydhab">
+        <div class="port-card-head">
+          <span class="port-badge cobalt">1 · Aydhab</span>
+          <span class="stock-pill mono" id="stock-aydhab">0 / 120</span>
+        </div>
+        <div class="port-card-sub" id="sub-aydhab">Red Sea Port · Indian Ocean Dhows</div>
+        <button type="button" class="dispatch-btn primary-brass" id="btn-dispatch-dhow">
+          <span>Schedule Dhow</span>
+          <span class="cost-tag mono" id="cost-dhow">45d</span>
+        </button>
+      </div>
+
+      <div class="port-card" id="card-qus">
+        <div class="port-card-head">
+          <span class="port-badge ochre">2 · Qus Hub</span>
+          <span class="stock-pill mono" id="stock-qus">0 / 120</span>
+        </div>
+        <div class="port-card-sub" id="sub-qus">Eastern Desert · Camel Caravans</div>
+        <button type="button" class="dispatch-btn primary-ochre" id="btn-dispatch-caravan">
+          <span>Send Caravan</span>
+          <span class="cost-tag mono" id="cost-caravan">30d</span>
+        </button>
+      </div>
+
+      <div class="port-card" id="card-alexandria">
+        <div class="port-card-head">
+          <span class="port-badge emerald">3 · Alexandria</span>
+          <span class="stock-pill mono" id="stock-alexandria">0 cleared</span>
+        </div>
+        <div class="port-card-sub" id="sub-alexandria">Customhouse · Nile Riverboats</div>
+        <button type="button" class="dispatch-btn primary-cobalt" id="btn-dispatch-riverboat">
+          <span>Launch Riverboat</span>
+          <span class="cost-tag mono" id="cost-riverboat">25d</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Toast notification -->
+    <div id="toast-box" class="toast hidden" role="status"></div>
+
+    <!-- Title Screen Overlay (over live animated chart) -->
+    <section id="title-overlay" class="modal-backdrop title-backdrop">
+      <div class="title-card">
+        <div class="title-crest">FATIMID MARITIME CHARTER · 11TH CENTURY</div>
+        <h1>Red Sea Spice Winds</h1>
+        <p class="title-subtitle">
+          Serve as Cairo's <strong>Red Sea Maritime Factor</strong>. Route monsoon dhows into <em>Aydhab</em>,
+          dispatch camel caravans across the Eastern Desert to <em>Qus</em>, and sail Nile riverboats to
+          <em>Alexandria's Customhouse</em>.
+        </p>
+        <div class="title-pillars">
+          <div class="pillar"><strong>Monsoon Winds</strong><span>Time voyages with seasonal wind shifts</span></div>
+          <div class="pillar"><strong>Storm Decisions</strong><span>Jettison cargo or brave delays</span></div>
+          <div class="pillar"><strong>Annual Ledger</strong><span>Balance duties, wages &amp; profits</span></div>
+        </div>
+        <div class="title-actions">
+          <button type="button" class="cta-btn" id="btn-start-game">Set Sail &amp; Begin Tutorial</button>
+          <button type="button" class="secondary-btn hidden" id="btn-continue-game">Continue Saved Charter</button>
+        </div>
+        <div class="title-record mono hidden" id="title-best-record"></div>
+      </div>
+    </section>
+
+    <!-- In-Game Educational Explanation Modal -->
+    <section id="explain-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="explain-title">
+      <div class="parchment-modal">
+        <div class="modal-kicker" id="explain-kicker">Maritime Factor's Guide</div>
+        <h2 id="explain-title">Monsoon Wind Dial</h2>
+        <p id="explain-body"></p>
+        <div class="vocab-callout hidden" id="explain-vocab"></div>
+        <div class="modal-actions">
+          <button type="button" class="cta-btn" id="btn-explain-ok">Got It</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sudden Weather Shift / Storm Cargo Decision Modal -->
+    <section id="storm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="storm-title">
+      <div class="parchment-modal storm-themed">
+        <div class="modal-kicker storm-kicker">Sudden Red Sea Squall!</div>
+        <h2 id="storm-title">Monsoon Storm Threatens Your Dhow</h2>
+        <p id="storm-desc">
+          A fierce wind shift has caught your incoming dhow off the coast of Aydhab. Heavy cargo sits low in the water!
+        </p>
+        <div class="storm-cargo-box" id="storm-cargo-summary"></div>
+        <div class="decision-grid">
+          <button type="button" class="decision-card jettison" id="btn-storm-jettison">
+            <span class="decision-title">Jettison Low-Value Spices</span>
+            <span class="decision-detail">Toss 30% bulk pepper overboard to lighten the hull. Outrun the storm with high-value cloves &amp; silk intact!</span>
+          </button>
+          <button type="button" class="decision-card weather" id="btn-storm-weather">
+            <span class="decision-title">Weather the Storm</span>
+            <span class="decision-detail">Keep all cargo aboard, but suffer a +45% arrival delay, 20d hull repair fee, and spoilage risk.</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Annual Ledger Modal (End of Multi-Port Season) -->
+    <section id="ledger-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ledger-title">
+      <div class="parchment-modal ledger-wide">
+        <div class="modal-kicker" id="ledger-kicker">Fatimid Diwan · Annual Audit</div>
+        <h2 id="ledger-title">Season 1 Annual Ledger</h2>
+        <p class="ledger-intro" id="ledger-intro">
+          Every year, Cairo's customhouse clerks balance gross spice revenues against shipping expenses and duties.
+        </p>
+
+        <table class="ledger-table" aria-label="Annual Trade Balance Sheet">
+          <tbody id="ledger-rows"></tbody>
+        </table>
+
+        <div class="ledger-summary-row">
+          <div class="grade-seal" id="ledger-grade-seal">
+            <span class="grade-label">Efficiency</span>
+            <span class="grade-letter" id="ledger-grade">A</span>
+          </div>
+          <div class="unlock-box" id="ledger-unlock-box">
+            <div class="unlock-kicker">New Logistics Tool Unlocked</div>
+            <div class="unlock-title" id="ledger-unlock-title">Cargo Manifest</div>
+            <div class="unlock-desc" id="ledger-unlock-desc"></div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="cta-btn" id="btn-next-season">Begin Next Season</button>
+          <button type="button" class="secondary-btn hidden" id="btn-restart-charter">Restart Charter</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Accessible Vocabulary Glossary Drawer -->
+    <section id="glossary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="glossary-title">
+      <div class="parchment-modal glossary-wide">
+        <div class="modal-kicker">K–12 Trade Vocabulary</div>
+        <h2 id="glossary-title">Red Sea &amp; Nile Trade Glossary</h2>
+        <p class="glossary-sub">Plain-language definitions for the historical tools, ships, and terms used by Fatimid maritime factors.</p>
+        <div class="glossary-list" id="glossary-list"></div>
+        <div class="modal-actions">
+          <button type="button" class="cta-btn" id="btn-glossary-close">Close Glossary</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

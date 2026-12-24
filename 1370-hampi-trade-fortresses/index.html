@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Hampi Trade &amp; Fortresses — 14th-Century Vijayanagara Sim</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralBold';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ochre-dark: #2a1d14;
+      --ochre-panel: rgba(38, 25, 16, 0.92);
+      --ochre-card: rgba(48, 32, 21, 0.96);
+      --sandstone: #e6c79c;
+      --sandstone-muted: #c8a87c;
+      --gold: #f4be49;
+      --gold-deep: #b87e1b;
+      --terracotta: #c85a32;
+      --aqua: #38bdf8;
+      --aqua-deep: #0284c7;
+      --emerald: #34d399;
+      --danger: #f87171;
+      --cream: #fdf6e9;
+      --border-gold: rgba(244, 190, 73, 0.45);
+      --shadow-panel: 0 8px 24px rgba(15, 8, 3, 0.55);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #231810;
+      color: var(--cream);
+      font-family: 'VarelaRound', system-ui, sans-serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Typography helpers */
+    h1, h2, h3, .serif-title {
+      font-family: 'SpectralBold', Georgia, serif;
+      margin: 0;
+      letter-spacing: 0.02em;
+    }
+
+    /* TOP HUD BAR */
+    #top-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--ochre-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 6px 10px;
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(4px);
+    }
+
+    .res-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(255, 240, 214, 0.07);
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .res-pill .res-label {
+      color: var(--sandstone-muted);
+      font-size: 12px;
+    }
+
+    .res-pill .res-val {
+      font-weight: 700;
+      color: var(--cream);
+      min-width: 24px;
+      text-align: right;
+    }
+
+    .res-pill.warn {
+      background: rgba(248, 113, 113, 0.22);
+      border: 1px solid rgba(248, 113, 113, 0.6);
+    }
+
+    .season-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .season-chip {
+      background: rgba(244, 190, 73, 0.18);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-weight: 700;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .season-chip.monsoon {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--aqua);
+      color: #bae6fd;
+    }
+
+    .prosperity-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--sandstone);
+    }
+
+    .progress-track {
+      width: 84px;
+      height: 10px;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(244, 190, 73, 0.35);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #d97706, #fbbf24, #34d399);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      border: 1.5px solid var(--border-gold);
+      background: linear-gradient(180deg, #523622, #382315);
+      color: var(--cream);
+      border-radius: 10px;
+      padding: 8px 12px;
+      min-height: 40px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, filter 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      filter: brightness(1.14);
+      border-color: var(--gold);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #d98a2b, #a95c16);
+      border-color: #fde68a;
+      color: #fffbeb;
+      font-weight: 700;
+    }
+
+    .btn-aqua {
+      background: linear-gradient(180deg, #0284c7, #0369a1);
+      border-color: #7dd3fc;
+      color: #f0f9ff;
+      font-weight: 700;
+    }
+
+    .btn-emerald {
+      background: linear-gradient(180deg, #059669, #047857);
+      border-color: #6ee7b7;
+      color: #ecfdf5;
+      font-weight: 700;
+    }
+
+    .btn-small {
+      min-height: 36px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .btn.active-toggle {
+      border-color: var(--gold);
+      background: linear-gradient(180deg, #b45309, #78350f);
+      box-shadow: 0 0 0 2px rgba(244, 190, 73, 0.35);
+    }
+
+    /* ALERT BANNER (non-overlapping below top HUD) */
+    #alert-strip {
+      align-self: center;
+      margin-top: 6px;
+      max-width: min(680px, 94vw);
+      background: rgba(124, 45, 18, 0.94);
+      border: 1.5px solid #fdba74;
+      color: #fff7ed;
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 13px;
+      text-align: center;
+      box-shadow: var(--shadow-panel);
+      animation: pulseBorder 1.6s infinite;
+    }
+
+    #alert-strip.info {
+      background: rgba(12, 74, 110, 0.94);
+      border-color: #7dd3fc;
+      animation: none;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.55); }
+      50% { box-shadow: 0 0 0 6px rgba(251, 146, 60, 0); }
+    }
+
+    /* MIDDLE AREA: Inspector Card on left/right */
+    #mid-area {
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 8px 0;
+      min-height: 0;
+    }
+
+    #inspector-card {
+      width: min(320px, 92vw);
+      background: var(--ochre-card);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow-panel);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #inspector-card .insp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #inspector-card h3 {
+      font-size: 18px;
+      color: var(--gold);
+    }
+
+    #inspector-card .insp-body {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--cream);
+    }
+
+    #inspector-card .insp-fact {
+      font-size: 12px;
+      color: #fde68a;
+      background: rgba(244, 190, 73, 0.1);
+      border-left: 3px solid var(--gold);
+      padding: 6px 8px;
+      border-radius: 4px;
+      line-height: 1.38;
+    }
+
+    #inspector-card .insp-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    /* BOTTOM STEWARD BAR */
+    #bottom-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .control-deck {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: var(--ochre-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 6px 10px;
+      box-shadow: var(--shadow-panel);
+    }
+
+    .deck-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--sandstone-muted);
+      margin-right: 2px;
+    }
+
+    /* TUTORIAL BAR (anchored near bottom-center above deck) */
+    #tutorial-box {
+      position: fixed;
+      left: 50%;
+      bottom: calc(82px + var(--safe-bottom));
+      transform: translateX(-50%);
+      width: min(560px, 94vw);
+      background: var(--ochre-card);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      z-index: 25;
+    }
+
+    .tut-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .tut-step-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    #tutorial-box h3 {
+      font-size: 20px;
+      color: var(--cream);
+      margin-bottom: 6px;
+    }
+
+    #tutorial-box p {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      line-height: 1.48;
+      color: #f3e5d0;
+    }
+
+    .tut-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tut-goal {
+      font-size: 12px;
+      color: #6ee7b7;
+      font-weight: 700;
+    }
+
+    /* MODALS (Title, Concept Wizard, Glossary, Victory/Loss) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 11, 6, 0.72);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .modal-card {
+      width: min(580px, 94vw);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #3a2618, #26180f);
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75);
+      color: var(--cream);
+    }
+
+    .modal-card h1 {
+      font-size: clamp(28px, 4.5vw, 42px);
+      color: var(--gold);
+      line-height: 1.12;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-card h2 {
+      font-size: clamp(22px, 3.2vw, 28px);
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+
+    .modal-subtitle {
+      font-size: 14px;
+      color: var(--sandstone);
+      margin: 6px 0 14px 0;
+      line-height: 1.45;
+    }
+
+    .concept-pill {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid var(--aqua);
+      color: #bae6fd;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .info-block {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(244, 190, 73, 0.28);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      line-height: 1.48;
+    }
+
+    .info-block strong {
+      color: var(--gold);
+    }
+
+    .info-block.real-world {
+      border-left: 4px solid var(--emerald);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    .info-block.real-world strong {
+      color: #6ee7b7;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+
+    .title-card {
+      text-align: center;
+      width: min(560px, 94vw);
+      background: linear-gradient(180deg, rgba(44, 28, 17, 0.92), rgba(29, 18, 11, 0.94));
+    }
+
+    .title-crest {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--sandstone);
+      border: 1px solid var(--border-gold);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+      background: rgba(244, 190, 73, 0.12);
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px 0;
+      text-align: left;
+    }
+
+    .pillar {
+      background: rgba(255, 240, 214, 0.06);
+      border: 1px solid rgba(244, 190, 73, 0.25);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .pillar strong {
+      display: block;
+      color: var(--gold);
+      margin-bottom: 3px;
+      font-size: 13px;
+    }
+
+    .glossary-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .glossary-item {
+      background: rgba(0, 0, 0, 0.26);
+      border: 1px solid rgba(244, 190, 73, 0.22);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .glossary-item .term {
+      font-weight: 700;
+      color: var(--gold);
+      font-size: 15px;
+      margin-bottom: 3px;
+    }
+
+    .glossary-item .def {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--cream);
+    }
+
+    .glossary-item .real {
+      font-size: 12px;
+      color: #6ee7b7;
+      margin-top: 4px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(244, 190, 73, 0.3);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-box .s-val {
+      font-family: 'SpectralBold', Georgia, serif;
+      font-size: 24px;
+      color: var(--gold);
+    }
+
+    .stat-box .s-lbl {
+      font-size: 12px;
+      color: var(--sandstone);
+    }
+
+    /* Mobile & Compact adjustments */
+    @media (max-width: 760px) {
+      #ui-layer {
+        padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+      }
+      .hud-group, .control-deck {
+        padding: 5px 7px;
+        gap: 4px;
+      }
+      .res-pill {
+        font-size: 13px;
+        padding: 2px 6px;
+      }
+      .res-pill .res-label {
+        display: none;
+      }
+      .btn {
+        min-height: 44px;
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+      .btn-small {
+        min-height: 40px;
+        padding: 4px 8px;
+      }
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+      #tutorial-box {
+        bottom: calc(120px + var(--safe-bottom));
+        padding: 12px;
+      }
+      .deck-label {
+        display: none;
+      }
+    }
+
+    @media (max-height: 480px) {
+      .modal-card {
+        padding: 12px 16px;
+        max-height: 92dvh;
+      }
+      .modal-card h1 {
+        font-size: 24px;
+      }
+      .title-crest {
+        margin-bottom: 4px;
+        padding: 2px 8px;
+        font-size: 11px;
+      }
+      .modal-subtitle {
+        font-size: 12px;
+        margin: 4px 0 8px 0;
+      }
+      .title-pillars {
+        margin: 8px 0 10px 0;
+        gap: 6px;
+      }
+      .pillar {
+        padding: 6px 8px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="top-hud" class="hidden">
+      <div class="hud-group interactive" id="resource-group">
+        <div class="res-pill" id="pill-gold" title="Gold Coins (Tax &amp; Diamond Trade)">
+          <span>🪙</span><span class="res-label">Gold</span><span class="res-val" id="val-gold">120</span>
+        </div>
+        <div class="res-pill" id="pill-grain" title="Granary Grain (Food Supply)">
+          <span>🌾</span><span class="res-label">Grain</span><span class="res-val" id="val-grain">80</span>
+        </div>
+        <div class="res-pill" id="pill-horses" title="Arabian Horses (Fortress Trade &amp; Defense)">
+          <span>🐎</span><span class="res-label">Horses</span><span class="res-val" id="val-horses">4</span>
+        </div>
+        <div class="res-pill" id="pill-morale" title="Civic Morale (Citizen Happiness)">
+          <span>☀️</span><span class="res-label">Morale</span><span class="res-val" id="val-morale">78%</span>
+        </div>
+      </div>
+
+      <div class="hud-group interactive" id="season-group">
+        <div class="season-badge">
+          <span id="val-year">Year 1</span>
+          <span class="season-chip" id="val-season">Dry Harvest</span>
+        </div>
+        <div class="prosperity-wrap" title="Capital Prosperity — Reach 100% to complete the Royal Charter">
+          <span>Charter</span>
+          <div class="progress-track"><div class="progress-fill" id="bar-prosperity"></div></div>
+          <strong id="val-prosperity">15%</strong>
+        </div>
+        <button class="btn btn-small" id="btn-glossary" type="button" title="Open Steward's Field Guide">📖 Guide</button>
+        <button class="btn btn-small" id="btn-pause" type="button" title="Pause or Resume">⏸</button>
+        <button class="btn btn-small" id="btn-mute" type="button" title="Mute or Unmute Audio">🔊</button>
+      </div>
+    </div>
+
+    <!-- Alert Strip -->
+    <div id="alert-strip" class="hidden interactive"></div>
+
+    <!-- Middle Area (Contextual Inspector) -->
+    <div id="mid-area">
+      <div id="inspector-card" class="hidden interactive">
+        <div class="insp-head">
+          <h3 id="insp-title">Location</h3>
+          <button class="btn btn-small" id="btn-insp-close" type="button" aria-label="Close inspector">✕</button>
+        </div>
+        <div class="insp-body" id="insp-body"></div>
+        <div class="insp-fact" id="insp-fact"></div>
+        <div class="insp-actions" id="insp-actions"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Steward Controls -->
+    <div id="bottom-hud" class="hidden">
+      <div class="control-deck interactive">
+        <span class="deck-label">Sluice Flow</span>
+        <button class="btn btn-small" id="btn-flow-low" type="button">💧 Low</button>
+        <button class="btn btn-small active-toggle" id="btn-flow-balanced" type="button">💧 Balanced</button>
+        <button class="btn btn-small" id="btn-flow-high" type="button">🌊 High</button>
+      </div>
+
+      <div class="control-deck interactive">
+        <span class="deck-label">Trade Route</span>
+        <button class="btn btn-small active-toggle" id="btn-route-north" type="button">🛤 North Road</button>
+        <button class="btn btn-small" id="btn-route-south" type="button">🛤 South Road</button>
+        <button class="btn btn-small btn-primary" id="btn-dispatch" type="button">🐎 Dispatch (20g)</button>
+      </div>
+
+      <div class="control-deck interactive">
+        <span class="deck-label">Civic Festivals</span>
+        <button class="btn btn-small btn-emerald" id="btn-jubilee" type="button" title="Costs 35 Grain &amp; 25 Gold — Restores +24 Morale &amp; revives withered terraces">🎉 Jubilee</button>
+        <button class="btn btn-small btn-aqua" id="btn-procession" type="button" title="Costs 45 Gold — Restores +20 Morale &amp; boosts trade guild income">🏮 Procession</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Onboarding Tutorial Box -->
+  <div id="tutorial-box" class="hidden interactive">
+    <div class="tut-header">
+      <span class="tut-step-tag" id="tut-step-tag">Step 1 of 5</span>
+      <button class="btn btn-small" id="btn-tut-skip" type="button">Skip Tour</button>
+    </div>
+    <h3 id="tut-title">Welcome, Steward of Hampi!</h3>
+    <p id="tut-desc"></p>
+    <div class="tut-footer">
+      <span class="tut-goal" id="tut-goal"></span>
+      <button class="btn btn-primary" id="btn-tut-next" type="button">Next →</button>
+    </div>
+  </div>
+
+  <!-- Title Overlay (Over Live Animated Map) -->
+  <div id="title-modal" class="modal-backdrop interactive">
+    <div class="modal-card title-card">
+      <div class="title-crest">1370 CE • Vijayanagara Empire</div>
+      <h1>Hampi Trade &amp; Fortresses</h1>
+      <p class="modal-subtitle">
+        Lead Hampi's boulder-ringed capital on the Deccan plateau. Balance Tungabhadra river aqueducts, guide coastal Arabian horse caravans along temple roads, and host vibrant festivals to keep your city thriving!
+      </p>
+      <div class="title-pillars">
+        <div class="pillar">
+          <strong>💧 River Engineering</strong>
+          Control sluice flow, clear silt, and build stone stepwells to survive monsoons.
+        </div>
+        <div class="pillar">
+          <strong>🐎 Supply Chains</strong>
+          Link the coastal port to diamond guilds and upland granaries—rerouting around disruptions.
+        </div>
+        <div class="pillar">
+          <strong>🎉 Civic Morale</strong>
+          Host harvest jubilees and temple processions to revive dry terraces and inspire citizens.
+        </div>
+      </div>
+      <div class="modal-actions" style="justify-content: center;">
+        <button class="btn btn-primary" id="btn-start-game" type="button" style="font-size: 17px; padding: 12px 28px; min-height: 48px;">
+          ▶ Begin Stewardship
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Concept Explanation Wizard Modal -->
+  <div id="concept-modal" class="modal-backdrop hidden interactive">
+    <div class="modal-card">
+      <span class="concept-pill" id="concept-tag">New System Unlocked</span>
+      <h2 id="concept-title">Concept Title</h2>
+      <div class="info-block" id="concept-plain"></div>
+      <div class="info-block" id="concept-action"></div>
+      <div class="info-block real-world" id="concept-realworld"></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btn-concept-ok" type="button">Got It — Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Field Guide Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden interactive">
+    <div class="modal-card">
+      <h2>📖 Steward's Field Guide</h2>
+      <p class="modal-subtitle">Plain-English explanations of Hampi's historical systems and how they connect to modern engineering and economics.</p>
+      <div class="glossary-list" id="glossary-list"></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btn-glossary-close" type="button">Close Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Crisis Debrief Modal -->
+  <div id="end-modal" class="modal-backdrop hidden interactive">
+    <div class="modal-card title-card">
+      <div class="title-crest" id="end-crest">Royal Charter Complete</div>
+      <h1 id="end-title">Grand Capital of the Deccan!</h1>
+      <p class="modal-subtitle" id="end-desc"></p>
+      <div class="stats-grid" id="end-stats"></div>
+      <div class="info-block real-world" id="end-takeaway" style="text-align: left;"></div>
+      <div class="modal-actions" style="justify-content: center;">
+        <button class="btn btn-emerald hidden" id="btn-continue-endless" type="button">Keep Playing (Endless)</button>
+        <button class="btn btn-primary" id="btn-restart-game" type="button">↻ Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

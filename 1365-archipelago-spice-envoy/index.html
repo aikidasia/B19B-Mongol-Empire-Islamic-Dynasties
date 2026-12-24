@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Archipelago Spice Envoy — 1365 Majapahit Diplomacy</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --indigo-deep: #132232;
+      --indigo-mid: #1d3549;
+      --teal-ocean: #1b4b5a;
+      --sienna: #8a4326;
+      --sienna-dark: #5c2814;
+      --gold: #d9a441;
+      --gold-bright: #f2ca6b;
+      --gold-muted: #9f7932;
+      --parchment: #f4e7cb;
+      --parchment-dark: #e2cfa6;
+      --ink: #241911;
+      --ink-muted: #5a4332;
+      --crimson: #b6322b;
+      --emerald: #2f7d4f;
+      --amber: #c77b1e;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--indigo-deep);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic HTML UI Overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(19, 34, 50, 0.94) 0%, rgba(25, 45, 64, 0.92) 100%);
+      border: 2px solid var(--gold-muted);
+      border-radius: 10px;
+      padding: 6px 12px;
+      color: var(--parchment);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(242, 202, 107, 0.22);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .season-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(138, 67, 38, 0.65);
+      border: 1px solid var(--gold);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--gold-bright);
+      white-space: nowrap;
+    }
+
+    .stability-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(12, 22, 33, 0.65);
+      border: 1px solid rgba(217, 164, 65, 0.45);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 13px;
+    }
+
+    .stability-bar-wrap {
+      width: 78px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid rgba(217, 164, 65, 0.4);
+    }
+
+    .stability-bar-fill {
+      height: 100%;
+      width: 75%;
+      background: linear-gradient(90deg, var(--gold) 0%, #58b878 100%);
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+
+    .resource-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .res-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(14, 27, 40, 0.72);
+      border: 1px solid rgba(217, 164, 65, 0.38);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--parchment);
+      white-space: nowrap;
+    }
+
+    .res-chip .res-label {
+      font-weight: 400;
+      color: #c7bba3;
+      font-size: 12px;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-hud {
+      background: linear-gradient(180deg, #27455e 0%, #193044 100%);
+      color: var(--parchment);
+      border: 1px solid var(--gold-muted);
+      border-radius: 6px;
+      padding: 6px 10px;
+      min-height: 36px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-hud:hover, .btn-hud:focus-visible {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, #325877 0%, #203c55 100%);
+      outline: none;
+    }
+
+    .btn-hud:active {
+      transform: scale(0.97);
+    }
+
+    /* Crisis Alert Banner (under top HUD) */
+    #crisis-banner {
+      align-self: center;
+      margin-top: 6px;
+      background: linear-gradient(90deg, rgba(138, 35, 28, 0.95) 0%, rgba(168, 52, 34, 0.95) 50%, rgba(138, 35, 28, 0.95) 100%);
+      border: 2px solid var(--gold-bright);
+      border-radius: 8px;
+      padding: 6px 14px;
+      color: #fff6e0;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      max-width: 720px;
+      cursor: pointer;
+    }
+
+    /* Bottom Action Bar */
+    #bottom-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(180deg, rgba(19, 34, 50, 0.92) 0%, rgba(14, 25, 37, 0.96) 100%);
+      border: 2px solid var(--gold-muted);
+      border-radius: 10px;
+      padding: 8px 14px;
+      color: var(--parchment);
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    #objective-text {
+      font-size: 14px;
+      line-height: 1.35;
+      color: var(--parchment);
+      flex: 1;
+    }
+
+    #objective-text strong {
+      color: var(--gold-bright);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #c9862c 0%, #8f4d18 100%);
+      color: #fff8e8;
+      border: 2px solid var(--gold-bright);
+      border-radius: 8px;
+      padding: 10px 18px;
+      min-height: 44px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover, .btn-primary:focus-visible {
+      filter: brightness(1.1);
+      outline: none;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(180deg, #e7d5af 0%, #d3ba87 100%);
+      color: var(--ink);
+      border: 2px solid var(--sienna);
+      border-radius: 8px;
+      padding: 8px 14px;
+      min-height: 44px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-secondary:hover, .btn-secondary:focus-visible {
+      filter: brightness(1.04);
+      outline: none;
+    }
+
+    .btn-secondary:disabled, .btn-primary:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    /* Parchment Scroll Panel (Treaty Table) */
+    #treaty-panel {
+      position: fixed;
+      top: calc(68px + var(--safe-top));
+      right: calc(14px + var(--safe-right));
+      bottom: calc(74px + var(--safe-bottom));
+      width: min(410px, calc(100vw - 28px));
+      background: linear-gradient(180deg, #f8edd6 0%, #eedbb7 100%);
+      border: 3px solid var(--sienna-dark);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 0 0 2px var(--gold);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 20;
+    }
+
+    .scroll-header {
+      background: linear-gradient(90deg, var(--indigo-deep) 0%, var(--indigo-mid) 100%);
+      color: var(--gold-bright);
+      padding: 10px 14px;
+      border-bottom: 2px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .scroll-header h2 {
+      margin: 0;
+      font-size: 19px;
+      line-height: 1.2;
+    }
+
+    .scroll-header .subtitle {
+      font-size: 12px;
+      color: #d7ccb6;
+      font-weight: 400;
+    }
+
+    .btn-close {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--parchment);
+      border: 1px solid var(--gold-muted);
+      border-radius: 6px;
+      width: 36px;
+      height: 36px;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-close:hover {
+      background: rgba(217, 164, 65, 0.28);
+    }
+
+    .scroll-body {
+      padding: 10px 12px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .scroll-footer {
+      padding: 8px 12px;
+      background: rgba(138, 67, 38, 0.12);
+      border-top: 1px solid rgba(92, 40, 20, 0.25);
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .stat-card {
+      background: rgba(255, 252, 244, 0.72);
+      border: 1px solid rgba(138, 67, 38, 0.3);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .stat-card-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .stat-card-val {
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .meter-track {
+      height: 8px;
+      background: rgba(36, 25, 17, 0.15);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.25s ease;
+    }
+
+    .section-box {
+      background: rgba(255, 250, 238, 0.68);
+      border: 1px solid rgba(138, 67, 38, 0.32);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+
+    .section-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--sienna-dark);
+      margin: 0 0 5px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .option-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .option-row.four-col {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .opt-btn {
+      background: #f5ebd4;
+      color: var(--ink);
+      border: 1.5px solid rgba(92, 40, 20, 0.38);
+      border-radius: 7px;
+      padding: 5px 4px;
+      min-height: 44px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.12;
+      transition: all 0.12s ease;
+    }
+
+    .opt-btn span.sub {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .opt-btn.active {
+      background: var(--indigo-mid);
+      color: var(--gold-bright);
+      border-color: var(--gold);
+      box-shadow: 0 2px 6px rgba(19, 34, 50, 0.35);
+    }
+
+    .opt-btn.active span.sub {
+      color: #e2d4b8;
+    }
+
+    .opt-btn.danger.active {
+      background: var(--crimson);
+      color: #fff6e0;
+      border-color: var(--gold-bright);
+    }
+
+    .preview-strip {
+      background: rgba(29, 53, 73, 0.1);
+      border-left: 3px solid var(--indigo-mid);
+      padding: 6px 9px;
+      border-radius: 4px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    .alert-pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-right: 4px;
+      margin-bottom: 4px;
+    }
+
+    .alert-pill.rival {
+      background: #fbe1df;
+      color: #8f1d18;
+      border: 1px solid #d4716b;
+    }
+
+    .alert-pill.festival {
+      background: #fff0cc;
+      color: #8a4b00;
+      border: 1px solid #d69828;
+    }
+
+    .alert-pill.compromise {
+      background: #ddf2e5;
+      color: #1d5d38;
+      border: 1px solid #6cb589;
+    }
+
+    .vocab-link {
+      color: var(--sienna);
+      text-decoration: underline dotted;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .action-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .action-btn-full {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      padding: 9px 12px;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 1.5px solid var(--sienna);
+      background: linear-gradient(180deg, #fff5df 0%, #ead5a8 100%);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .action-btn-full:hover:not(:disabled) {
+      border-color: var(--indigo-mid);
+      filter: brightness(1.03);
+    }
+
+    .action-btn-full:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .action-btn-full.festival-btn {
+      background: linear-gradient(180deg, #ffe9b8 0%, #f0c26b 100%);
+      border-color: #9e5a08;
+    }
+
+    /* Fullscreen Modal Backdrops (Title, Tutorial, Explanation, Ledger, Glossary, End) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 21, 32, 0.72);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(14px + var(--safe-top)) calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      z-index: 40;
+    }
+
+    #title-overlay {
+      background: radial-gradient(circle at center, rgba(19, 34, 50, 0.52) 0%, rgba(11, 20, 30, 0.84) 100%);
+      z-index: 50;
+    }
+
+    .parchment-modal {
+      background: linear-gradient(180deg, #f9eed7 0%, #ead6ae 100%);
+      border: 3px solid var(--sienna-dark);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 0 0 2px var(--gold);
+      border-radius: 14px;
+      width: min(620px, 100%);
+      max-height: min(86dvh, 720px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: var(--ink);
+    }
+
+    .title-card {
+      width: min(560px, 100%);
+      text-align: center;
+      padding: 22px 24px 24px;
+      background: linear-gradient(180deg, rgba(23, 41, 59, 0.95) 0%, rgba(15, 29, 43, 0.96) 100%);
+      border: 3px solid var(--gold);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 0 0 2px rgba(242, 202, 107, 0.25);
+      border-radius: 16px;
+      color: var(--parchment);
+    }
+
+    .title-portrait {
+      width: 118px;
+      height: 118px;
+      object-fit: cover;
+      object-position: center 88%;
+      margin: 0 auto 10px;
+      display: block;
+      border-radius: 50%;
+      border: 2.5px solid var(--gold);
+      background: radial-gradient(circle at 50% 60%, #2a4c67 0%, #132232 100%);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    }
+
+    .title-era {
+      font-size: 13px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .title-card h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 5vw, 40px);
+      line-height: 1.1;
+      color: #fff6df;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    .title-desc {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #dfd2b8;
+      margin: 0 auto 18px;
+      max-width: 440px;
+    }
+
+    .title-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .envoy-dialog-body {
+      padding: 16px 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      overflow-y: auto;
+    }
+
+    .envoy-dialog-img {
+      width: 92px;
+      height: 92px;
+      object-fit: cover;
+      object-position: center 88%;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 2px solid var(--gold-muted);
+      background: radial-gradient(circle at 50% 60%, #2a4c67 0%, #132232 100%);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .envoy-dialog-text {
+      flex: 1;
+      font-size: 15px;
+      line-height: 1.48;
+    }
+
+    .envoy-dialog-text p {
+      margin: 0 0 10px;
+    }
+
+    .envoy-dialog-text p:last-child {
+      margin-bottom: 0;
+    }
+
+    .vocab-callout {
+      background: rgba(29, 53, 73, 0.09);
+      border: 1px solid rgba(29, 53, 73, 0.25);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 13.5px;
+    }
+
+    /* Tables for Ledger & Glossary */
+    .ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    .ledger-table th, .ledger-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(92, 40, 20, 0.22);
+      text-align: left;
+    }
+
+    .ledger-table th {
+      background: rgba(29, 53, 73, 0.12);
+      color: var(--indigo-deep);
+      font-weight: 700;
+    }
+
+    .glossary-item {
+      background: rgba(255, 252, 244, 0.74);
+      border: 1px solid rgba(138, 67, 38, 0.3);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .glossary-item h4 {
+      margin: 0 0 3px;
+      font-size: 16px;
+      color: var(--indigo-deep);
+    }
+
+    .glossary-item p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .glossary-item .example {
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: var(--sienna-dark);
+      font-style: italic;
+    }
+
+    /* Toast Notification */
+    #toast-box {
+      position: fixed;
+      top: calc(74px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(19, 34, 50, 0.95);
+      color: var(--gold-bright);
+      border: 1.5px solid var(--gold);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      z-index: 60;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      text-align: center;
+      max-width: min(460px, 90vw);
+    }
+
+    #toast-box.show {
+      opacity: 1;
+    }
+
+    /* Hide background HUD & side panels when a fullscreen modal is open */
+    body.modal-open #top-hud,
+    body.modal-open #bottom-hud,
+    body.modal-open #crisis-banner,
+    body.modal-open #treaty-panel {
+      display: none !important;
+    }
+
+    /* Responsive Mobile Adjustments */
+    @media (max-width: 720px) {
+      #top-hud {
+        padding: 5px 8px;
+        gap: 5px;
+      }
+      .season-pill {
+        font-size: 12.5px;
+        padding: 3px 7px;
+      }
+      .stability-box {
+        font-size: 12px;
+        padding: 3px 7px;
+      }
+      .stability-bar-wrap {
+        width: 52px;
+      }
+      .res-chip {
+        font-size: 12px;
+        padding: 2px 6px;
+      }
+      .btn-hud {
+        font-size: 12px;
+        padding: 5px 8px;
+        min-height: 36px;
+      }
+      #bottom-hud {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        padding: 7px 10px;
+      }
+      #objective-text {
+        font-size: 13px;
+      }
+      #treaty-panel {
+        left: calc(10px + var(--safe-left));
+        right: calc(10px + var(--safe-right));
+        width: auto;
+        top: calc(94px + var(--safe-top));
+        bottom: calc(10px + var(--safe-bottom));
+      }
+      .envoy-dialog-body {
+        flex-direction: column;
+        align-items: center;
+        text-align: left;
+      }
+      .envoy-dialog-img {
+        width: 72px;
+        height: 72px;
+      }
+    }
+
+    /* Mobile Landscape (short viewport height) */
+    @media (max-height: 480px) {
+      .parchment-modal {
+        max-height: 94dvh;
+      }
+      .scroll-header {
+        padding: 7px 12px;
+      }
+      .scroll-header h2 {
+        font-size: 17px;
+      }
+      .envoy-dialog-body {
+        padding: 10px 14px;
+        gap: 10px;
+      }
+      .envoy-dialog-img {
+        width: 64px;
+        height: 64px;
+      }
+      .envoy-dialog-text {
+        font-size: 13.5px;
+        line-height: 1.35;
+      }
+      .envoy-dialog-text p {
+        margin: 0 0 6px;
+      }
+      .vocab-callout {
+        padding: 6px 9px;
+        margin-top: 6px;
+        font-size: 12.5px;
+      }
+      .title-card {
+        padding: 14px 18px;
+      }
+      .title-portrait {
+        width: 74px;
+        height: 74px;
+        margin-bottom: 6px;
+      }
+      .title-desc {
+        font-size: 13.5px;
+        margin-bottom: 12px;
+      }
+      #treaty-panel {
+        top: calc(8px + var(--safe-top));
+        bottom: calc(8px + var(--safe-bottom));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="top-hud" class="interactive hidden">
+      <div class="hud-group">
+        <div class="season-pill" id="hud-season">Season 1 / 8 · 1365</div>
+        <div class="stability-box" title="Mandala Stability — Keep above 25% to hold the archipelago together">
+          <span>Mandala</span>
+          <div class="stability-bar-wrap">
+            <div class="stability-bar-fill" id="hud-stability-bar"></div>
+          </div>
+          <strong id="hud-stability-val">76%</strong>
+        </div>
+      </div>
+
+      <div class="resource-strip" id="hud-resources">
+        <div class="res-chip" title="Rice Reserves (grown in Java, shipped to spice islands)"><span class="res-label">Rice</span> <span id="res-rice">90</span></div>
+        <div class="res-chip" title="Clove Reserves (prized spice from Maluku)"><span class="res-label">Cloves</span> <span id="res-cloves">25</span></div>
+        <div class="res-chip" title="Nutmeg Reserves (prized spice from Banda)"><span class="res-label">Nutmeg</span> <span id="res-nutmeg">20</span></div>
+        <div class="res-chip" title="Royal Treasury (Gold Dinars)"><span class="res-label">Gold</span> <span id="res-gold">120</span></div>
+        <div class="res-chip" title="Royal Diplomats available this season"><span class="res-label">Diplomats</span> <span id="res-diplomats">2/2</span></div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="btn-hud" id="btn-ledger" type="button">Ledger</button>
+        <button class="btn-hud" id="btn-glossary" type="button">Glossary</button>
+        <button class="btn-hud" id="btn-mute" type="button" aria-label="Toggle Audio">Sound: On</button>
+      </div>
+    </div>
+
+    <!-- Crisis Banner -->
+    <div id="crisis-banner" class="interactive hidden"></div>
+
+    <!-- Bottom Objective & Turn Strip -->
+    <div id="bottom-hud" class="interactive hidden">
+      <div id="objective-text">Tap any port on the archipelago chart to negotiate a trade charter.</div>
+      <button class="btn-primary" id="btn-next-season" type="button">Advance Season →</button>
+    </div>
+  </div>
+
+  <!-- Treaty Scroll Panel -->
+  <aside id="treaty-panel" class="interactive hidden" aria-label="Treaty Scroll Panel">
+    <div class="scroll-header">
+      <div>
+        <h2 id="treaty-port-name">Port Name</h2>
+        <div class="subtitle" id="treaty-port-sub">Ruler · Specialty</div>
+      </div>
+      <button class="btn-close" id="btn-close-treaty" type="button" aria-label="Close Treaty Scroll">×</button>
+    </div>
+    <div class="scroll-body" id="treaty-body"></div>
+    <div class="scroll-footer" id="treaty-footer"></div>
+  </aside>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="modal-backdrop interactive">
+    <div class="title-card">
+      <img src="assets/sprites/envoy_portrait.png" alt="Majapahit Mahapatih Envoy" class="title-portrait">
+      <div class="title-era">1365 · Maritime Southeast Asia</div>
+      <h1>Archipelago Spice Envoy</h1>
+      <p class="title-desc">
+        Serve as the <strong>Majapahit Mahapatih Envoy</strong>. Unite Java's mandala network of tributary ports through fair clove, nutmeg, and rice treaties, smart tariffs, and royal diplomacy.
+      </p>
+      <div class="title-buttons">
+        <button class="btn-primary" id="btn-start-game" type="button">Begin Envoy Mission</button>
+        <button class="btn-secondary hidden" id="btn-continue-game" type="button">Continue Saved Run</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Tutorial & Explanation Wizard Modal -->
+  <div id="wizard-modal" class="modal-backdrop interactive hidden">
+    <div class="parchment-modal">
+      <div class="scroll-header">
+        <div>
+          <h2 id="wizard-title">Envoy Briefing</h2>
+          <div class="subtitle" id="wizard-step-label">Step 1 of 4</div>
+        </div>
+        <button class="btn-close" id="btn-wizard-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="envoy-dialog-body">
+        <img src="assets/sprites/envoy_portrait.png" alt="Mahapatih Envoy" class="envoy-dialog-img">
+        <div class="envoy-dialog-text" id="wizard-content"></div>
+      </div>
+      <div class="scroll-footer" id="wizard-footer"></div>
+    </div>
+  </div>
+
+  <!-- Trade Ledger Modal -->
+  <div id="ledger-modal" class="modal-backdrop interactive hidden">
+    <div class="parchment-modal">
+      <div class="scroll-header">
+        <div>
+          <h2>Majapahit Royal Trade Ledger</h2>
+          <div class="subtitle">Season-by-Season Supply, Demand &amp; Tariff Record</div>
+        </div>
+        <button class="btn-close" id="btn-close-ledger" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="scroll-body" id="ledger-body"></div>
+      <div class="scroll-footer">
+        <button class="btn-secondary" id="btn-ledger-done" type="button">Close Ledger</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop interactive hidden">
+    <div class="parchment-modal">
+      <div class="scroll-header">
+        <div>
+          <h2>Diplomat's Plain-Language Glossary</h2>
+          <div class="subtitle">Key Trade &amp; Diplomacy Terms for Students &amp; Families</div>
+        </div>
+        <button class="btn-close" id="btn-close-glossary" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="scroll-body" id="glossary-body"></div>
+      <div class="scroll-footer">
+        <button class="btn-secondary" id="btn-glossary-done" type="button">Close Glossary</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Modal -->
+  <div id="end-modal" class="modal-backdrop interactive hidden">
+    <div class="parchment-modal">
+      <div class="scroll-header">
+        <div>
+          <h2 id="end-title">Mandala Charter Complete</h2>
+          <div class="subtitle" id="end-subtitle">1365–1367 Archipelago Report</div>
+        </div>
+      </div>
+      <div class="envoy-dialog-body">
+        <img src="assets/sprites/envoy_portrait.png" alt="Mahapatih Envoy" class="envoy-dialog-img">
+        <div class="envoy-dialog-text" id="end-body"></div>
+      </div>
+      <div class="scroll-footer">
+        <button class="btn-primary" id="btn-play-again" type="button">Play New Campaign</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toast-box" role="status" aria-live="polite"></div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

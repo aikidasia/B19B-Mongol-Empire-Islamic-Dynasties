@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Hakata Bay Bastion — Genko Borui (1274–1281)</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f7efdc;
+      --parchment-deep: #eadbc0;
+      --ink: #2a2017;
+      --ink-soft: #5c4b3b;
+      --vermilion: #b93b2a;
+      --vermilion-dark: #8f281b;
+      --indigo: #294c7a;
+      --pine: #2f6a47;
+      --gold: #b88422;
+      --border: #7a6244;
+      --shadow: rgba(34, 24, 15, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #efe5cc;
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= TITLE SCREEN OVERLAY ================= */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(247, 239, 220, 0.42) 0%, rgba(42, 32, 23, 0.56) 100%);
+    }
+
+    .title-scroll {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(180deg, #faf3e3 0%, #efe2c6 100%);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: 0 18px 42px rgba(20, 14, 8, 0.45), inset 0 0 0 3px rgba(184, 132, 34, 0.35);
+      padding: 26px 28px 24px;
+      text-align: center;
+    }
+
+    .title-era {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--vermilion);
+      border-bottom: 1.5px solid rgba(185, 59, 42, 0.4);
+      padding-bottom: 3px;
+      margin-bottom: 8px;
+    }
+
+    .title-scroll h1 {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.1;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+    }
+
+    .title-subtitle {
+      margin: 0 0 14px;
+      font-size: 16px;
+      color: var(--ink-soft);
+      line-height: 1.4;
+    }
+
+    .title-crests {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin: 12px 0 16px;
+    }
+
+    .title-crests img {
+      width: 48px;
+      height: 48px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+    }
+
+    .title-best {
+      display: none;
+      margin-bottom: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(184, 132, 34, 0.16);
+      border: 1px solid rgba(184, 132, 34, 0.45);
+      font-size: 14px;
+      font-weight: 700;
+      color: #6b490c;
+    }
+
+    .title-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    /* ================= BUTTONS ================= */
+    .scroll-btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 10px 18px;
+      min-height: 44px;
+      border-radius: 8px;
+      border: 2px solid var(--ink);
+      background: var(--parchment);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.12s ease;
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .scroll-btn:hover:not(:disabled) {
+      background: #fff9ec;
+    }
+
+    .scroll-btn:active:not(:disabled) {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .scroll-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .scroll-btn.primary {
+      background: var(--vermilion);
+      color: #fffaf0;
+      border-color: #5e170e;
+      box-shadow: 0 3px 0 #5e170e;
+    }
+
+    .scroll-btn.primary:hover:not(:disabled) {
+      background: #cb4432;
+    }
+
+    .scroll-btn.ready {
+      background: var(--pine);
+      color: #fffaf0;
+      border-color: #1c422b;
+      box-shadow: 0 2px 0 #1c422b;
+    }
+
+    .scroll-btn.has-medals {
+      background: #e9c97b;
+      border-color: #7c520d;
+      color: #3a2404;
+    }
+
+    /* ================= GAMEPLAY HUD LAYER ================= */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+               max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+
+    .hud-top {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: rgba(247, 239, 220, 0.94);
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 12px var(--shadow);
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(234, 219, 192, 0.72);
+      border: 1px solid rgba(122, 98, 68, 0.45);
+      white-space: nowrap;
+    }
+
+    .hud-pill .sub {
+      font-weight: 400;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .hud-pill.tide-calm {
+      background: rgba(70, 109, 135, 0.16);
+      color: #21455e;
+      border-color: rgba(70, 109, 135, 0.4);
+    }
+
+    .hud-pill.tide-rough {
+      background: #234766;
+      color: #f4f9fc;
+      border-color: #12293d;
+    }
+
+    #hud-integrity.danger {
+      color: var(--vermilion);
+    }
+
+    .hud-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-mini-btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 10px;
+      min-height: 36px;
+      border-radius: 7px;
+      border: 1.5px solid var(--ink);
+      background: var(--parchment);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    /* ================= BOTTOM COMMAND DOCK ================= */
+    .hud-bottom {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(247, 239, 220, 0.95);
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      padding: 7px 10px;
+      box-shadow: 0 -4px 14px var(--shadow);
+    }
+
+    #clan-dock {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .clan-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px 5px 6px;
+      min-height: 46px;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: #fbf5e6;
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+
+    .clan-btn.selected {
+      border-color: var(--vermilion);
+      background: #fff0d8;
+      box-shadow: 0 0 0 2px rgba(185, 59, 42, 0.28);
+      transform: translateY(-2px);
+    }
+
+    .clan-mon-img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .clan-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .clan-name {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .clan-sector {
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .command-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .command-actions .scroll-btn {
+      padding: 8px 13px;
+      min-height: 44px;
+      font-size: 14px;
+    }
+
+    /* ================= INTERACTIVE TUTORIAL CARD ================= */
+    #tutorial-card {
+      position: fixed;
+      top: 70px;
+      right: 16px;
+      z-index: 20;
+      width: min(350px, calc(100vw - 24px));
+      background: rgba(251, 245, 232, 0.97);
+      border: 2px solid var(--ink);
+      border-left: 5px solid var(--vermilion);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 8px 22px rgba(28, 18, 10, 0.32);
+      pointer-events: auto;
+    }
+
+    .tut-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    #tut-title {
+      margin: 0;
+      font-size: 16px;
+      color: var(--vermilion-dark);
+    }
+
+    #btn-tutorial-skip {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 8px;
+      color: var(--ink-soft);
+      cursor: pointer;
+    }
+
+    #tut-body {
+      margin: 0 0 8px;
+      font-size: 14px;
+      line-height: 1.38;
+    }
+
+    #tut-vocab {
+      background: rgba(234, 219, 192, 0.72);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 13px;
+      line-height: 1.32;
+      margin-bottom: 8px;
+    }
+
+    #tut-hint {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--pine);
+    }
+
+    /* ================= MODALS (EDU POPUP / ARMORY / GLOSSARY / END) ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(28, 20, 13, 0.56);
+    }
+
+    .modal-scroll {
+      max-width: 540px;
+      width: 100%;
+      max-height: min(86dvh, 660px);
+      overflow-y: auto;
+      background: linear-gradient(180deg, #faf3e3 0%, #efe2c6 100%);
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 16px 38px rgba(15, 10, 5, 0.45);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1.5px solid rgba(122, 98, 68, 0.45);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.15;
+    }
+
+    .modal-subtitle {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--vermilion);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .vocab-callout {
+      background: rgba(234, 219, 192, 0.78);
+      border-left: 4px solid var(--indigo);
+      border-radius: 6px;
+      padding: 9px 11px;
+      margin: 10px 0;
+      font-size: 14px;
+      line-height: 1.38;
+    }
+
+    .realworld-note {
+      font-size: 14px;
+      color: var(--ink-soft);
+      line-height: 1.4;
+      margin: 8px 0 14px;
+    }
+
+    .armory-card {
+      background: rgba(255, 250, 238, 0.88);
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .armory-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .armory-card-head h4 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .armory-lvl {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--indigo);
+      background: rgba(41, 76, 122, 0.12);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .armory-desc {
+      margin: 4px 0 6px;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .armory-note {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: var(--ink-soft);
+      line-height: 1.32;
+    }
+
+    .glossary-item {
+      border-bottom: 1px solid rgba(122, 98, 68, 0.35);
+      padding: 8px 0;
+    }
+
+    .glossary-item:last-child {
+      border-bottom: none;
+    }
+
+    .glossary-term-row {
+      font-size: 16px;
+      color: var(--vermilion-dark);
+    }
+
+    .glossary-pron {
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin-left: 6px;
+    }
+
+    .glossary-def, .glossary-role {
+      margin: 3px 0 0;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .glossary-role {
+      color: var(--ink-soft);
+    }
+
+    #end-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    #end-stats > div {
+      background: rgba(255, 250, 238, 0.85);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    #end-stats span {
+      display: block;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    #end-stats strong {
+      font-size: 20px;
+      color: var(--ink);
+    }
+
+    /* ================= TOAST NOTIFICATIONS ================= */
+    #toast-container {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      border: 1.5px solid var(--ink);
+      background: rgba(250, 243, 227, 0.96);
+      color: var(--ink);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast-good {
+      background: #eaf5ed;
+      border-color: var(--pine);
+      color: #194228;
+    }
+
+    .toast-warn {
+      background: #fbeae7;
+      border-color: var(--vermilion);
+      color: #7c1f14;
+    }
+
+    .toast-fade {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+
+    /* ================= RESPONSIVE MOBILE ADJUSTMENTS ================= */
+    @media (max-width: 720px) {
+      .hud-top {
+        padding: 5px 8px;
+        gap: 4px;
+      }
+      .hud-pill {
+        font-size: 13px;
+        padding: 2px 6px;
+      }
+      .hud-pill .sub {
+        display: none;
+      }
+      .hud-bottom {
+        justify-content: center;
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .clan-btn {
+        padding: 4px 8px 4px 5px;
+      }
+      .clan-mon-img {
+        width: 28px;
+        height: 28px;
+      }
+      #tutorial-card {
+        top: auto;
+        bottom: 134px;
+        right: 10px;
+        left: 10px;
+        width: auto;
+      }
+    }
+
+    @media (max-height: 450px) {
+      .hud-top {
+        padding: 3px 8px;
+      }
+      .hud-bottom {
+        padding: 4px 8px;
+      }
+      .clan-btn {
+        min-height: 40px;
+        padding: 3px 8px 3px 5px;
+      }
+      .command-actions .scroll-btn {
+        min-height: 40px;
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+      #tutorial-card {
+        top: 52px;
+        bottom: auto;
+        right: 10px;
+        left: auto;
+        width: 290px;
+        padding: 8px 10px;
+      }
+      #tut-vocab {
+        display: none !important;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- TITLE OVERLAY (over live animated scroll-map) -->
+  <div id="title-overlay">
+    <div class="title-scroll">
+      <div class="title-era">Kamakura Shogunate · 1274 – 1281</div>
+      <h1>Hakata Bay Bastion</h1>
+      <p class="title-subtitle">
+        Command the construction of the 20-kilometer <strong>Genko Borui</strong> stone wall,
+        coordinate Kyushu clan garrisons, and manage quarry logistics to defend Hakata Bay.
+      </p>
+      <div class="title-crests">
+        <img src="assets/sprites/mon_shoni.png" alt="Shoni Clan Mon">
+        <img src="assets/sprites/mon_otomo.png" alt="Otomo Clan Mon">
+        <img src="assets/sprites/mon_shimazu.png" alt="Shimazu Clan Mon">
+      </div>
+      <div id="title-best-record" class="title-best"></div>
+      <div class="title-actions">
+        <button id="btn-start-campaign" type="button" class="scroll-btn primary">Begin Guided Campaign</button>
+        <button id="btn-quick-start" type="button" class="scroll-btn">Skip Tutorial &amp; Play</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTIVE HUD LAYER -->
+  <div id="hud-layer" class="hidden">
+    <header class="hud-top">
+      <div class="hud-stats">
+        <span class="hud-pill" id="hud-year-wave">1274 · Wave 1/6</span>
+        <span class="hud-pill" title="Coastal Integrity">🏯 <span id="hud-integrity">100%</span></span>
+        <span class="hud-pill" title="Quarry Stone &amp; Net Supply Rate">
+          🪨 <span id="hud-stone">100</span>
+          <span class="sub" id="hud-logistics">+18 / -0/s</span>
+        </span>
+        <span class="hud-pill" title="Patrol Coverage across built walls">🛡️ Patrol <span id="hud-patrol">0%</span></span>
+        <span class="hud-pill" title="Sector Defense Medals">🏅 <span id="hud-medals">0</span></span>
+        <span class="hud-pill tide-calm" id="hud-tide">⛵ Calm Bay</span>
+      </div>
+      <div class="hud-top-actions">
+        <button id="btn-glossary" type="button" class="hud-mini-btn">📖 Field Guide</button>
+        <button id="btn-mute" type="button" class="hud-mini-btn">🔊 Sound</button>
+      </div>
+    </header>
+
+    <footer class="hud-bottom">
+      <div id="clan-dock" aria-label="Kyushu Clan Garrisons"></div>
+      <div class="command-actions">
+        <button id="btn-armory" type="button" class="scroll-btn">🏅 Armory</button>
+        <button id="btn-wave" type="button" class="scroll-btn ready">🥁 Sound Drum</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- INTERACTIVE TUTORIAL WIZARD CARD -->
+  <aside id="tutorial-card" class="hidden" aria-live="polite">
+    <div class="tut-head">
+      <h3 id="tut-title">Step 1: Build the Genko Borui</h3>
+      <button id="btn-tutorial-skip" type="button">Skip</button>
+    </div>
+    <p id="tut-body"></p>
+    <div id="tut-vocab"></div>
+    <div id="tut-hint"></div>
+  </aside>
+
+  <!-- TOAST FEEDBACK -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- NEW-SYSTEM EDUCATIONAL EXPLANATION MODAL -->
+  <div id="edu-modal" class="modal-backdrop hidden">
+    <div class="modal-scroll">
+      <div class="modal-subtitle" id="edu-subtitle">Coastal Briefing</div>
+      <div class="modal-header">
+        <h2 id="edu-title">System Explanation</h2>
+      </div>
+      <p id="edu-body" style="font-size:15px; line-height:1.45; margin:0 0 10px;"></p>
+      <div class="vocab-callout">
+        <strong id="edu-vocab-term">Term</strong>: <span id="edu-vocab-def"></span>
+      </div>
+      <p class="realworld-note"><strong>Real-World Connection:</strong> <span id="edu-realworld"></span></p>
+      <div style="text-align:right;">
+        <button id="btn-edu-dismiss" type="button" class="scroll-btn primary">Got It, Commissioner</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMMISSIONER'S ARMORY MODAL -->
+  <div id="armory-modal" class="modal-backdrop hidden">
+    <div class="modal-scroll">
+      <div class="modal-header">
+        <h2>Commissioner’s Armory</h2>
+        <span class="hud-pill">🏅 <span id="armory-medal-count">0</span> Medals</span>
+      </div>
+      <p style="margin:0 0 12px; font-size:14px; color:var(--ink-soft);">
+        Spend Sector Defense Medals to upgrade masonry, signal beacons, and quarry supply roads.
+      </p>
+      <div id="armory-list"></div>
+      <div style="text-align:right; margin-top:10px;">
+        <button id="btn-close-armory" type="button" class="scroll-btn">Return to Map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCESSIBLE K-12 FIELD GUIDE (GLOSSARY) MODAL -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="modal-scroll">
+      <div class="modal-header">
+        <h2>Coastal Commissioner’s Field Guide</h2>
+        <button id="btn-close-glossary" type="button" class="hud-mini-btn">Close</button>
+      </div>
+      <div id="glossary-list"></div>
+    </div>
+  </div>
+
+  <!-- VICTORY / DEFEAT SCROLL MODAL -->
+  <div id="end-modal" class="modal-backdrop hidden">
+    <div class="modal-scroll" style="text-align:center;">
+      <div class="modal-subtitle">Campaign Record · 1274–1281</div>
+      <h2 id="end-title" style="margin:4px 0 8px; font-size:28px;">Hakata Bay Secured!</h2>
+      <p id="end-summary" style="font-size:15px; line-height:1.45; margin:0 0 12px;"></p>
+      <div id="end-stats"></div>
+      <button id="btn-play-again" type="button" class="scroll-btn primary">Command New Campaign</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

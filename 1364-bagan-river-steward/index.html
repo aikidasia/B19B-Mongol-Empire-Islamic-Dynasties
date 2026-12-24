@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Bagan River Steward</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Overlay (over live animated Irrawaddy Valley) -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="title-card">
+      <div class="title-emblem">✦ IRRAWADDY VALLEY • PAGAN KINGDOM ✦</div>
+      <h1 class="game-title">Bagan River Steward</h1>
+      <p class="game-subtitle">
+        Link Kyaukse’s irrigated rice bowls to Bagan’s golden stupas. Balance seasonal river barges, dry-zone ox-wagons, kiln fuel, and bamboo dredging before the monks arrive.
+      </p>
+      <div class="title-badges">
+        <span class="badge">🌾 Weir Irrigation</span>
+        <span class="badge">⛵ River &amp; Ox Logistics</span>
+        <span class="badge">🏛️ Stupa Ceremonies</span>
+      </div>
+      <div class="title-actions">
+        <button id="btn-start" class="btn-primary" type="button">Begin Stewardship</button>
+      </div>
+      <p id="title-hint" class="title-hint">Click or tap anywhere on the map to manage the valley</p>
+    </div>
+  </div>
+
+  <!-- In-Game HUD Overlay -->
+  <div id="hud-root" class="hud-root hidden" aria-live="polite">
+    <div class="hud-header-stack">
+      <!-- Top Bar: Season, Water Level, Day/Hours, Ceremony Countdown, Controls -->
+      <header class="hud-top">
+        <div class="hud-cluster hud-status">
+          <div class="pill pill-season" id="hud-season" title="Current Season">
+            <span class="pill-label">Season</span>
+            <strong id="val-season">Wet Season</strong>
+          </div>
+          <div class="pill pill-water" id="hud-water" title="Irrawaddy Water Level">
+            <span class="pill-label">River Flow</span>
+            <strong id="val-water">HIGH</strong>
+          </div>
+          <div class="pill pill-day" id="hud-day" title="Day and Remaining Daytime Hours">
+            <span class="pill-label">Day <span id="val-day">1</span></span>
+            <strong id="val-hours">12h left</strong>
+          </div>
+        </div>
+
+        <div class="hud-cluster hud-ceremony" id="hud-ceremony-box">
+          <div class="ceremony-head">
+            <span class="ceremony-title" id="val-ceremony-name">Ceremony I: Foundation</span>
+            <span class="ceremony-timer" id="val-ceremony-days">5d left</span>
+          </div>
+          <div class="ceremony-quotas">
+            <span class="quota-chip" id="val-quota-stone">🪨 0/4</span>
+            <span class="quota-chip" id="val-quota-gold">✨ 0/2</span>
+            <span class="quota-chip quota-score" id="val-score">★ 0</span>
+          </div>
+        </div>
+
+        <div class="hud-cluster hud-tools">
+          <button id="btn-guide" class="btn-icon" type="button" title="Field Guide &amp; Glossary">📖 <span class="btn-text-hide">Guide</span></button>
+          <button id="btn-pause" class="btn-icon" type="button" title="Pause / Resume">⏸</button>
+          <button id="btn-mute" class="btn-icon" type="button" title="Toggle Audio">🔊</button>
+        </div>
+      </header>
+
+      <!-- Resource Ribbon -->
+      <div class="hud-resources" id="hud-resources">
+        <div class="res-chip" title="Rice Grain (from Kyaukse Weir; feeds kiln &amp; artisans)">
+          <span class="res-icon">🌾</span>
+          <span class="res-name">Grain</span>
+          <strong id="res-grain">8</strong>
+        </div>
+        <div class="res-chip" title="Water Tokens (hydrates dry-season oxen for faster land hauls)">
+          <span class="res-icon">💧</span>
+          <span class="res-name">Water</span>
+          <strong id="res-water">6</strong>
+        </div>
+        <div class="res-chip" title="Kiln Fuel (firewood for firing sandstone &amp; gold workshops)">
+          <span class="res-icon">🪵</span>
+          <span class="res-name">Fuel</span>
+          <strong id="res-fuel">6</strong>
+        </div>
+        <div class="res-chip res-depot" title="Polished Sandstone Blocks ready to ship to Bagan">
+          <span class="res-icon">🪨</span>
+          <span class="res-name">Stone</span>
+          <strong id="res-stone">2</strong>
+        </div>
+        <div class="res-chip res-depot" title="Hammered Gold Leaf sheets ready to ship to Bagan">
+          <span class="res-icon">✨</span>
+          <span class="res-name">Gold</span>
+          <strong id="res-gold">1</strong>
+        </div>
+        <div class="res-chip res-weir" title="Kyaukse Irrigation Weir Integrity">
+          <span class="res-icon">🌊</span>
+          <span class="res-name">Weir</span>
+          <strong id="res-weir">90%</strong>
+        </div>
+      </div>
+
+      <!-- Urgent Sandbar Alert Banner (only shown when a barge is trapped) -->
+      <div id="sandbar-banner" class="sandbar-banner hidden">
+        <span id="sandbar-text">⚠ Barge trapped on river sandbar!</span>
+        <button id="btn-dredge-quick" class="btn-alert" type="button">🎋 Dredge (-3h)</button>
+      </div>
+
+      <!-- Interactive Non-Blocking Onboarding Tutorial Strip -->
+      <div id="tutorial-strip" class="tutorial-strip hidden">
+        <div class="tutorial-strip-text">
+          <strong id="tut-step-title">Step 1/4: Welcome, Steward!</strong>
+          <span id="tut-step-body">Link Kyaukse’s rice bowls to Bagan’s stupa.</span>
+        </div>
+        <div class="tutorial-strip-actions">
+          <button id="btn-tut-skip" class="btn-mini" type="button">Skip</button>
+          <button id="btn-tut-next" class="btn-mini btn-mini-primary" type="button">Next →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-box" class="toast-box hidden"></div>
+
+    <!-- Bottom Action Bar -->
+    <footer class="hud-bottom">
+      <div class="action-bar" id="action-bar">
+        <button id="act-weir" class="act-btn" type="button">
+          <span class="act-top">🌊 Maintain Weir</span>
+          <span class="act-cost">2h • 1🌾 → +30% +2💧</span>
+        </button>
+        <button id="act-fuel" class="act-btn" type="button">
+          <span class="act-top">🪵 Gather Fuel</span>
+          <span class="act-cost">2h → +4🪵</span>
+        </button>
+        <button id="act-stone" class="act-btn" type="button">
+          <span class="act-top">🪨 Craft Stone</span>
+          <span class="act-cost">2h • 2🌾 2🪵 → +2🪨</span>
+        </button>
+        <button id="act-gold" class="act-btn" type="button">
+          <span class="act-top">✨ Patronize Guild</span>
+          <span class="act-cost">2h • 2🌾 1🪵 → +2✨</span>
+        </button>
+        <button id="act-barge" class="act-btn act-river" type="button">
+          <span class="act-top">⛵ River Barge</span>
+          <span class="act-cost" id="cost-barge">1h • Ships up to 3</span>
+        </button>
+        <button id="act-wagon" class="act-btn act-land" type="button">
+          <span class="act-top">🐂 Ox-Wagon</span>
+          <span class="act-cost" id="cost-wagon">1h • Dry-Road Haul</span>
+        </button>
+        <button id="act-hydrate" class="act-btn act-toggle" type="button" aria-pressed="true" title="Spend 2 Water Tokens when dispatching an Ox-Wagon to keep oxen healthy and double delivery speed">
+          <span class="act-top">💧 Hydrate Oxen</span>
+          <span class="act-cost" id="cost-hydrate">ON (-2💧 • 2× Speed)</span>
+        </button>
+        <button id="act-nextday" class="act-btn act-day" type="button">
+          <span class="act-top">☀ Next Dawn</span>
+          <span class="act-cost">Harvest &amp; Rest</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Educational Modal / Tutorial / Field Guide / End Screen -->
+  <div id="modal-root" class="overlay-backdrop hidden">
+    <div class="modal-card" id="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-kicker" id="modal-kicker">STEWARD'S BRIEFING</div>
+      <h2 class="modal-title" id="modal-title">Welcome, Steward</h2>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

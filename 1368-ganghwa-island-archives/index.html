@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Ganghwa Island Archives</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --celadon-light: #A3C1AD;
+      --celadon-mid: #7A9E87;
+      --celadon-deep: #4A6B57;
+      --ink-black: #1A1E1D;
+      --ink-charcoal: #2C3331;
+      --parchment: #F4EFE6;
+      --parchment-warm: #EAE1D0;
+      --vermilion: #B54A35;
+      --ochre: #B88635;
+      --shadow-ink: rgba(26, 30, 29, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2C3331;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink-black);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Root UI overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(244, 239, 230, 0.94);
+      border: 2px solid var(--ink-charcoal);
+      border-radius: 8px;
+      padding: 6px 10px;
+      box-shadow: 0 3px 10px var(--shadow-ink);
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-right: 1px solid rgba(44, 51, 49, 0.22);
+    }
+
+    .stat-pill:last-child {
+      border-right: none;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #46534F;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .stat-value {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink-black);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .stat-bar-track {
+      width: 56px;
+      height: 7px;
+      background: rgba(44, 51, 49, 0.16);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .stat-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .stat-pill.danger .stat-value {
+      color: var(--vermilion);
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .weather-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(26, 30, 29, 0.9);
+      color: var(--parchment);
+      border: 2px solid var(--celadon-mid);
+      border-radius: 8px;
+      padding: 6px 11px;
+      box-shadow: 0 3px 10px var(--shadow-ink);
+      font-size: 14px;
+      line-height: 1.2;
+    }
+
+    .weather-pill.warning {
+      border-color: #E3A74A;
+      background: rgba(58, 39, 18, 0.94);
+    }
+
+    .weather-pill.hazard {
+      border-color: #D9654C;
+      background: rgba(74, 28, 22, 0.94);
+    }
+
+    .hud-btn {
+      min-height: 40px;
+      min-width: 40px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 2px solid var(--ink-charcoal);
+      background: var(--parchment);
+      color: var(--ink-black);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 6px var(--shadow-ink);
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .hud-btn:hover {
+      background: #FFFDF8;
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud-btn.active {
+      background: var(--celadon-deep);
+      color: var(--parchment);
+      border-color: var(--ink-black);
+    }
+
+    /* Top stack for alert banner & compact onboarding card */
+    #hud-top-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      margin-bottom: auto;
+    }
+
+    #alert-banner {
+      background: rgba(26, 30, 29, 0.92);
+      color: var(--parchment);
+      border: 2px solid var(--celadon-light);
+      border-radius: 8px;
+      padding: 5px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px var(--shadow-ink);
+      text-align: center;
+      max-width: min(92vw, 560px);
+    }
+
+    #alert-banner.danger {
+      border-color: #E06B53;
+      background: rgba(72, 24, 18, 0.94);
+    }
+
+    /* Bottom Region: Node Action Panel */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    #tutorial-card {
+      width: min(94vw, 560px);
+      background: rgba(244, 239, 230, 0.96);
+      border: 2px solid var(--celadon-deep);
+      border-left: 6px solid var(--celadon-deep);
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: 0 5px 16px var(--shadow-ink);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tut-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tut-step-badge {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--celadon-deep);
+    }
+
+    .tut-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink-black);
+    }
+
+    .tut-body {
+      font-size: 14px;
+      line-height: 1.4;
+      margin: 0;
+      color: var(--ink-charcoal);
+    }
+
+    .tut-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .tut-hint {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--celadon-deep);
+    }
+
+    /* Node Action Drawer */
+    #node-panel {
+      width: min(96vw, 680px);
+      background: rgba(244, 239, 230, 0.96);
+      border: 2px solid var(--ink-black);
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: 0 6px 20px var(--shadow-ink);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .node-panel-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .node-panel-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--ink-black);
+    }
+
+    .node-panel-desc {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      color: #3E4845;
+      line-height: 1.35;
+    }
+
+    .node-panel-status {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--celadon-deep);
+      background: rgba(163, 193, 173, 0.28);
+      border: 1px solid var(--celadon-mid);
+      border-radius: 6px;
+      padding: 4px 9px;
+      white-space: nowrap;
+    }
+
+    .node-actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      flex: 1 1 200px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 2px solid var(--ink-charcoal);
+      background: var(--celadon-light);
+      color: var(--ink-black);
+      font-family: 'Spectral', Georgia, serif;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      background: #B6D3BF;
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .action-btn.primary {
+      background: var(--celadon-deep);
+      color: var(--parchment);
+      border-color: var(--ink-black);
+    }
+
+    .action-btn.primary:hover:not(:disabled) {
+      background: #597E67;
+    }
+
+    .action-btn.warn {
+      background: #E8C98E;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .action-btn-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .action-btn-sub {
+      font-size: 12.5px;
+      opacity: 0.9;
+      line-height: 1.2;
+    }
+
+    .close-btn {
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 6px;
+      border: 1.5px solid var(--ink-charcoal);
+      background: var(--parchment-warm);
+      color: var(--ink-black);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    /* Fullscreen Overlays (Title, Concept Modal, Glossary, End Screen) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 25, 24, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .scroll-card {
+      width: min(94vw, 560px);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--parchment);
+      border: 3px solid var(--ink-black);
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: 0 12px 36px rgba(15, 19, 18, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .scroll-card.title-card {
+      width: min(94vw, 520px);
+      text-align: center;
+      background: rgba(244, 239, 230, 0.94);
+    }
+
+    .seal-badge {
+      display: inline-block;
+      align-self: center;
+      padding: 3px 12px;
+      border-radius: 20px;
+      border: 1.5px solid var(--celadon-deep);
+      background: rgba(163, 193, 173, 0.35);
+      color: var(--celadon-deep);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 40px);
+      font-weight: 700;
+      line-height: 1.12;
+      color: var(--ink-black);
+    }
+
+    .game-subtitle {
+      margin: 0;
+      font-size: 16px;
+      color: #384440;
+      line-height: 1.45;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: left;
+    }
+
+    .pillar-box {
+      background: rgba(163, 193, 173, 0.22);
+      border: 1.5px solid var(--celadon-mid);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .pillar-box strong {
+      display: block;
+      font-size: 13.5px;
+      color: var(--ink-black);
+      margin-bottom: 2px;
+    }
+
+    .primary-cta {
+      min-height: 48px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      border: 2px solid var(--ink-black);
+      background: var(--celadon-deep);
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px var(--shadow-ink);
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    .primary-cta:hover {
+      background: #597E67;
+    }
+
+    .primary-cta:active {
+      transform: translateY(1px);
+    }
+
+    .secondary-cta {
+      min-height: 42px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 2px solid var(--ink-charcoal);
+      background: var(--parchment-warm);
+      color: var(--ink-black);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Concept / Glossary internals */
+    .concept-box {
+      background: rgba(163, 193, 173, 0.2);
+      border-left: 4px solid var(--celadon-deep);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 14.5px;
+      line-height: 1.45;
+    }
+
+    .glossary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .glossary-item {
+      background: rgba(234, 225, 208, 0.55);
+      border: 1.5px solid rgba(44, 51, 49, 0.25);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .glossary-term {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink-black);
+      margin-bottom: 3px;
+    }
+
+    .glossary-def {
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--ink-charcoal);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .summary-stat {
+      background: rgba(163, 193, 173, 0.22);
+      border: 1.5px solid var(--celadon-mid);
+      border-radius: 8px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .summary-stat span {
+      display: block;
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #46534F;
+      font-weight: 700;
+    }
+
+    .summary-stat strong {
+      font-size: 20px;
+      color: var(--ink-black);
+    }
+
+    /* Responsive adjustments for smaller / phone viewports */
+    @media (max-width: 760px) {
+      .hud-stats {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .stat-pill {
+        padding: 2px 5px;
+      }
+      .stat-value {
+        font-size: 14.5px;
+      }
+      .stat-bar-track {
+        width: 38px;
+      }
+      .weather-pill {
+        font-size: 13px;
+        padding: 5px 8px;
+      }
+      .hud-btn {
+        min-height: 44px;
+        padding: 6px 10px;
+        font-size: 13.5px;
+      }
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+      #node-panel {
+        padding: 8px 10px;
+      }
+      .action-btn {
+        flex: 1 1 140px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .scroll-card {
+        padding: 14px 16px;
+        gap: 8px;
+      }
+      .title-pillars {
+        display: none;
+      }
+      #node-panel {
+        padding: 6px 10px;
+        gap: 6px;
+      }
+      .node-panel-desc {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-stats interactive" aria-label="Island Resources">
+        <div class="stat-pill" id="stat-food">
+          <div>
+            <div class="stat-label">Food</div>
+            <div class="stat-value" id="val-food">68%</div>
+            <div class="stat-bar-track"><div class="stat-bar-fill" id="bar-food" style="width:68%;background:#4A6B57;"></div></div>
+          </div>
+        </div>
+        <div class="stat-pill" id="stat-silver">
+          <div>
+            <div class="stat-label">Silver</div>
+            <div class="stat-value" id="val-silver">55</div>
+          </div>
+        </div>
+        <div class="stat-pill" id="stat-unrest">
+          <div>
+            <div class="stat-label">Unrest</div>
+            <div class="stat-value" id="val-unrest">10%</div>
+            <div class="stat-bar-track"><div class="stat-bar-fill" id="bar-unrest" style="width:10%;background:#B88635;"></div></div>
+          </div>
+        </div>
+        <div class="stat-pill" id="stat-archive">
+          <div>
+            <div class="stat-label">Archive</div>
+            <div class="stat-value" id="val-archive">0%</div>
+            <div class="stat-bar-track"><div class="stat-bar-fill" id="bar-archive" style="width:0%;background:#2E6A5E;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right interactive">
+        <div class="weather-pill" id="weather-pill">
+          <span id="val-season">Day 1 · Spring</span>
+          <span id="val-weather">Clear Seas</span>
+        </div>
+        <button class="hud-btn" id="btn-pause" type="button" title="Pause or Resume">Pause</button>
+        <button class="hud-btn" id="btn-glossary" type="button" title="Open Archive Guide">Guide</button>
+        <button class="hud-btn" id="btn-mute" type="button" title="Mute or Unmute Audio">Sound: On</button>
+      </div>
+    </div>
+
+    <div id="hud-top-stack">
+      <div id="alert-banner" class="hidden" role="status"></div>
+
+      <div id="tutorial-card" class="interactive hidden">
+        <div class="tut-header">
+          <span class="tut-step-badge" id="tut-step-label">Step 1 of 4 · Onboarding</span>
+          <button class="close-btn" id="btn-tut-skip" type="button" title="Skip Tutorial" style="font-size:12px;padding:0 8px;">Skip</button>
+        </div>
+        <h3 class="tut-title" id="tut-title">Welcome, Coastal Administrator</h3>
+        <p class="tut-body" id="tut-body"></p>
+        <div class="tut-actions">
+          <span class="tut-hint" id="tut-hint"></span>
+          <button class="hud-btn active" id="btn-tut-next" type="button">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom HUD: Node Action Drawer -->
+    <div id="hud-bottom" class="hidden">
+      <div id="node-panel" class="interactive hidden">
+        <div class="node-panel-top">
+          <div>
+            <h3 class="node-panel-title" id="node-title">Grain Ferry Dock</h3>
+            <p class="node-panel-desc" id="node-desc"></p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="node-panel-status" id="node-status">Ready</span>
+            <button class="close-btn" id="btn-node-close" type="button" aria-label="Close panel">✕</button>
+          </div>
+        </div>
+        <div class="node-actions-row" id="node-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="scroll-card title-card">
+      <span class="seal-badge">Goryeo Dynasty · Ganghwa Island</span>
+      <h1 class="game-title">Ganghwa Island Archives</h1>
+      <p class="game-subtitle">
+        Serve as the <strong>Goryeo Coastal Administrator</strong>. Coordinate sea-lane grain ferries,
+        coastal salt-pan revenues, and scholarly printing workshops to preserve the
+        <strong>Tripitaka Koreana</strong> and <strong>Movable Metal Type</strong> before unrest overwhelms the island.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar-box">
+          <strong>1. Sea-Lane Ferries</strong>
+          Ship grain across the strait while navigating fog, monsoons, and winter ice.
+        </div>
+        <div class="pillar-box">
+          <strong>2. Salt-Pan Revenue</strong>
+          Harvest coastal salt to fund ferries, emergency relief, and workshop ink.
+        </div>
+        <div class="pillar-box">
+          <strong>3. Preserve Archives</strong>
+          Keep scholars supplied to reach 100% preservation and unlock Metal Type.
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start-game" type="button">Begin Administration</button>
+    </div>
+  </div>
+
+  <!-- Concept Explanation Modal -->
+  <div id="concept-modal" class="modal-backdrop hidden">
+    <div class="scroll-card">
+      <span class="seal-badge" id="concept-badge">New Concept</span>
+      <h2 class="node-panel-title" id="concept-title" style="font-size:24px;"></h2>
+      <p class="game-subtitle" id="concept-body" style="text-align:left;"></p>
+      <div class="concept-box" id="concept-realworld"></div>
+      <button class="primary-cta" id="btn-concept-ok" type="button">Understood</button>
+    </div>
+  </div>
+
+  <!-- Glossary / Archive Guide Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="scroll-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <span class="seal-badge">K–12 Archive Guide</span>
+          <h2 class="node-panel-title" style="font-size:24px;margin-top:4px;">Historical &amp; Civic Glossary</h2>
+        </div>
+        <button class="close-btn" id="btn-glossary-close" type="button" aria-label="Close Glossary">✕</button>
+      </div>
+      <div class="glossary-list" id="glossary-list"></div>
+      <button class="secondary-cta" id="btn-glossary-done" type="button">Return to Island Map</button>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Modal -->
+  <div id="end-modal" class="modal-backdrop hidden">
+    <div class="scroll-card title-card">
+      <span class="seal-badge" id="end-badge">Archive Complete</span>
+      <h2 class="game-title" id="end-title" style="font-size:32px;"></h2>
+      <p class="game-subtitle" id="end-body"></p>
+      <div class="summary-grid" id="end-stats"></div>
+      <button class="primary-cta" id="btn-play-again" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

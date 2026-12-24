@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Typhoon &amp; Fleet Drift Forecaster 1281</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b132b;
+      --bg-mid: #1c2541;
+      --bg-slate: #3a506b;
+      --cyan: #5bc0be;
+      --cyan-bright: #7ef2ef;
+      --amber: #f4a261;
+      --coral: #e76f51;
+      --mint: #6fffe9;
+      --text-main: #edf6f9;
+      --text-muted: #a8c0d6;
+      --panel-bg: rgba(11, 19, 43, 0.88);
+      --panel-border: rgba(91, 192, 190, 0.42);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Glass Nautical Panel */
+    .nautical-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      box-shadow: 0 6px 24px rgba(4, 8, 20, 0.65), inset 0 1px 0 rgba(126, 242, 239, 0.14);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(11, 19, 43, 0.42), rgba(7, 12, 28, 0.86));
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      padding: 28px 30px;
+      text-align: center;
+      border: 1.5px solid rgba(111, 255, 233, 0.48);
+      background: linear-gradient(165deg, rgba(16, 27, 56, 0.94), rgba(11, 19, 43, 0.96));
+    }
+
+    .title-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--cyan-bright);
+      margin-bottom: 8px;
+    }
+
+    .title-heading {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(26px, 4.4vw, 40px);
+      line-height: 1.12;
+      color: #ffffff;
+      text-shadow: 0 2px 12px rgba(91, 192, 190, 0.35);
+      margin-bottom: 10px;
+    }
+
+    .title-subtitle {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .title-badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .badge-chip {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--mint);
+      background: rgba(91, 192, 190, 0.14);
+      border: 1px solid rgba(91, 192, 190, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+    }
+
+    .title-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn-primary {
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      color: #071222;
+      background: linear-gradient(135deg, #6fffe9, #5bc0be);
+      border: none;
+      border-radius: 8px;
+      padding: 12px 26px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(91, 192, 190, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover, .btn-primary:focus-visible {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+      background: rgba(58, 80, 107, 0.55);
+      border: 1px solid rgba(126, 242, 239, 0.38);
+      border-radius: 8px;
+      padding: 10px 16px;
+      min-height: 44px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-secondary:hover, .btn-secondary:focus-visible {
+      background: rgba(91, 192, 190, 0.25);
+      border-color: var(--cyan-bright);
+      outline: none;
+    }
+
+    .title-record {
+      margin-top: 14px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--amber);
+    }
+
+    /* Top Telemetry Bar */
+    #top-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      min-height: 42px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      display: block;
+      line-height: 1.1;
+    }
+
+    .stat-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--mint);
+      line-height: 1.2;
+    }
+
+    .stat-value.warn {
+      color: var(--amber);
+    }
+
+    .stat-value.danger {
+      color: var(--coral);
+    }
+
+    .phase-pill {
+      padding: 6px 14px;
+      min-height: 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .phase-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: #ffffff;
+    }
+
+    .phase-progress-track {
+      width: 128px;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+
+    .phase-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--amber));
+      transition: width 0.2s linear;
+    }
+
+    .icon-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      min-width: 42px;
+      min-height: 42px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .icon-btn.active {
+      background: rgba(91, 192, 190, 0.28);
+      border-color: var(--mint);
+      color: var(--mint);
+    }
+
+    .icon-btn.alert-pulse {
+      background: rgba(231, 111, 81, 0.28);
+      border-color: var(--coral);
+      color: #ffd6cc;
+      animation: pulseAlert 1s infinite alternate;
+    }
+
+    @keyframes pulseAlert {
+      from { box-shadow: 0 0 4px rgba(231, 111, 81, 0.4); }
+      to { box-shadow: 0 0 16px rgba(244, 162, 97, 0.9); }
+    }
+
+    /* Alert Banner (centered below top HUD) */
+    #alert-banner {
+      align-self: center;
+      margin: 6px auto 0;
+      width: fit-content;
+      padding: 6px 18px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff3e6;
+      background: rgba(231, 111, 81, 0.92);
+      border: 1px solid #ffd6cc;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      max-width: min(640px, 90vw);
+    }
+
+    /* Bottom Dock: Fleet Command + Instruments */
+    #bottom-hud {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    #ship-panel {
+      padding: 10px 14px;
+      min-width: 280px;
+      max-width: 440px;
+      flex: 1 1 320px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .ship-name {
+      font-weight: 700;
+      font-size: 15px;
+      color: #ffffff;
+    }
+
+    .ship-type-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .ship-type-tag.river {
+      background: rgba(244, 162, 97, 0.22);
+      color: var(--amber);
+      border: 1px solid rgba(244, 162, 97, 0.55);
+    }
+
+    .ship-type-tag.seagoing {
+      background: rgba(91, 192, 190, 0.22);
+      color: var(--mint);
+      border: 1px solid rgba(91, 192, 190, 0.55);
+    }
+
+    .ship-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .metric-box {
+      background: rgba(28, 37, 65, 0.72);
+      border: 1px solid rgba(91, 192, 190, 0.2);
+      border-radius: 6px;
+      padding: 4px 7px;
+    }
+
+    .metric-box span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .metric-box strong {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: #ffffff;
+    }
+
+    .order-scope-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .scope-toggle {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .scope-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px solid rgba(91, 192, 190, 0.35);
+      background: rgba(28, 37, 65, 0.7);
+      color: var(--text-muted);
+      cursor: pointer;
+      min-height: 28px;
+    }
+
+    .scope-btn.active {
+      background: rgba(91, 192, 190, 0.3);
+      color: var(--mint);
+      border-color: var(--mint);
+    }
+
+    .order-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .order-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1.2;
+      color: var(--text-main);
+      background: rgba(28, 37, 65, 0.9);
+      border: 1px solid rgba(91, 192, 190, 0.4);
+      border-radius: 7px;
+      padding: 8px 6px;
+      min-height: 44px;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .order-btn:hover {
+      background: rgba(91, 192, 190, 0.22);
+      border-color: var(--cyan-bright);
+    }
+
+    .order-btn.active {
+      background: rgba(91, 192, 190, 0.34);
+      border-color: var(--mint);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(111, 255, 233, 0.25);
+    }
+
+    .order-btn small {
+      display: block;
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Instruments Panel */
+    #instruments-panel {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 220px;
+    }
+
+    .inst-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--cyan-bright);
+      font-weight: 700;
+    }
+
+    .inst-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .inst-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--text-main);
+      background: rgba(28, 37, 65, 0.88);
+      border: 1px solid rgba(91, 192, 190, 0.4);
+      border-radius: 7px;
+      padding: 8px 10px;
+      min-height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .inst-btn.active {
+      background: rgba(91, 192, 190, 0.32);
+      border-color: var(--mint);
+      color: var(--mint);
+    }
+
+    .inst-btn.needs-action {
+      background: rgba(231, 111, 81, 0.35);
+      border-color: var(--amber);
+      color: #fff3e6;
+      animation: pulseAlert 0.9s infinite alternate;
+    }
+
+    .inst-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* Tutorial Banner */
+    #tutorial-box {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 25;
+      max-width: 520px;
+      width: calc(100vw - 28px);
+      max-height: 86dvh;
+      overflow-y: auto;
+      padding: 16px 18px;
+      border: 1.5px solid var(--mint);
+      background: rgba(11, 19, 43, 0.94);
+    }
+
+    .tut-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .tut-step-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .tut-title {
+      font-family: 'Spectral', serif;
+      font-size: 20px;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .tut-body {
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .tut-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Modal Backdrop (Concept Popups, Glossary, Debrief) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgba(5, 10, 24, 0.76);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      max-width: 560px;
+      width: 100%;
+      max-height: 88dvh;
+      overflow-y: auto;
+      padding: 22px 24px;
+      border: 1.5px solid rgba(111, 255, 233, 0.45);
+      background: linear-gradient(170deg, rgba(18, 30, 62, 0.97), rgba(11, 19, 43, 0.98));
+    }
+
+    .modal-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-family: 'Spectral', serif;
+      font-size: 25px;
+      color: #ffffff;
+      margin-bottom: 10px;
+    }
+
+    .modal-body {
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text-main);
+      margin-bottom: 14px;
+    }
+
+    .modal-tip {
+      background: rgba(91, 192, 190, 0.14);
+      border-left: 3px solid var(--mint);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #d7f7f5;
+      margin-bottom: 16px;
+    }
+
+    .debrief-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .debrief-stat {
+      background: rgba(28, 37, 65, 0.78);
+      border: 1px solid rgba(91, 192, 190, 0.28);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .debrief-stat span {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .debrief-stat strong {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      color: var(--mint);
+    }
+
+    .glossary-item {
+      border-bottom: 1px solid rgba(91, 192, 190, 0.2);
+      padding: 10px 0;
+    }
+
+    .glossary-item:last-child {
+      border-bottom: none;
+    }
+
+    .glossary-item h4 {
+      font-size: 15px;
+      color: var(--cyan-bright);
+      margin-bottom: 4px;
+    }
+
+    .glossary-item p {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    /* Responsive Mobile Layout */
+    @media (max-width: 860px) {
+      #bottom-hud {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      #ship-panel {
+        max-width: none;
+        min-width: 0;
+        flex: none;
+      }
+      #instruments-panel {
+        min-width: 0;
+      }
+      .inst-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .inst-btn {
+        justify-content: center;
+        white-space: normal;
+        text-align: center;
+        font-size: 12px;
+        padding: 6px 6px;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .stat-pill {
+        padding: 4px 8px;
+        min-height: 36px;
+      }
+      .stat-value {
+        font-size: 13px;
+      }
+      .phase-progress-track {
+        width: 84px;
+      }
+      .ship-metrics {
+        gap: 4px;
+      }
+      .order-btn {
+        font-size: 11px;
+        padding: 6px 4px;
+      }
+      .order-btn small {
+        display: none;
+      }
+    }
+
+    /* Compact Landscape Phone */
+    @media (max-height: 440px) {
+      #ui-root {
+        padding: 6px 8px;
+      }
+      .stat-pill, .phase-pill, .icon-btn {
+        min-height: 34px;
+        padding: 3px 8px;
+      }
+      #ship-panel, #instruments-panel {
+        padding: 6px 9px;
+      }
+      .ship-metrics {
+        margin-bottom: 4px;
+      }
+      .order-scope-row {
+        margin-bottom: 4px;
+      }
+      .order-btn, .inst-btn {
+        min-height: 36px;
+        padding: 4px 6px;
+      }
+      .order-btn small {
+        display: none;
+      }
+      #bottom-hud {
+        flex-direction: row;
+        align-items: flex-end;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="nautical-panel title-card">
+      <div class="title-eyebrow">1281 Kyushu Maritime Meteorology Sim</div>
+      <h1 class="title-heading">Typhoon &amp; Fleet Drift Forecaster</h1>
+      <p class="title-subtitle">
+        Read falling barometric isobars, shelter flat-bottomed river craft behind Takashima Island, and keep deep-draft ships clear of coastal shoals as the historic 1281 typhoon strikes.
+      </p>
+      <div class="title-badges">
+        <span class="badge-chip">Isobars &amp; Wind Vectors</span>
+        <span class="badge-chip">Hull Draft vs. Shoals</span>
+        <span class="badge-chip">K-12 Weather Science</span>
+      </div>
+      <div class="title-actions">
+        <button id="btn-start-game" class="btn-primary" type="button">Begin Forecast</button>
+        <button id="btn-start-skip-tut" class="btn-secondary" type="button">Skip Tutorial</button>
+      </div>
+      <div id="title-best-record" class="title-record hidden"></div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD Overlay -->
+  <div id="ui-root" class="hidden">
+    <div>
+      <div id="top-hud">
+        <div class="hud-group">
+          <div class="nautical-panel phase-pill interactive">
+            <span class="stat-label" id="hud-phase-label">Phase 1 of 3</span>
+            <span class="phase-title" id="hud-phase-name">Approaching Squall</span>
+            <div class="phase-progress-track">
+              <div class="phase-progress-fill" id="hud-phase-bar"></div>
+            </div>
+          </div>
+
+          <div class="nautical-panel stat-pill interactive" id="barometer-pill" title="Air pressure in hectopascals (hPa)">
+            <div>
+              <span class="stat-label">Barometer</span>
+              <span class="stat-value" id="hud-pressure">1004 hPa</span>
+            </div>
+          </div>
+
+          <div class="nautical-panel stat-pill interactive">
+            <div>
+              <span class="stat-label">Fleet Survival</span>
+              <span class="stat-value" id="hud-survival">100% (10/10)</span>
+            </div>
+          </div>
+
+          <div class="nautical-panel stat-pill interactive">
+            <div>
+              <span class="stat-label">Forecast Acc.</span>
+              <span class="stat-value" id="hud-accuracy">100%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group interactive">
+          <button id="btn-speed-pause" class="icon-btn" type="button" title="Pause simulation (Space)">Pause</button>
+          <button id="btn-speed-1x" class="icon-btn active" type="button" title="Normal speed">1x</button>
+          <button id="btn-speed-2x" class="icon-btn" type="button" title="Fast forward">2x</button>
+          <button id="btn-glossary" class="icon-btn" type="button" title="Weather &amp; Naval Glossary">Glossary</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle audio (M)">Sound</button>
+        </div>
+      </div>
+
+      <div id="alert-banner" class="hidden"></div>
+    </div>
+
+    <!-- Bottom Command & Instrument Dock -->
+    <div id="bottom-hud">
+      <div id="ship-panel" class="nautical-panel interactive">
+        <div class="panel-header">
+          <span class="ship-name" id="ship-name">River Barge #1</span>
+          <span class="ship-type-tag river" id="ship-type-tag">Flat-Bottom River Craft</span>
+        </div>
+        <div class="ship-metrics">
+          <div class="metric-box">
+            <span>Draft / Depth</span>
+            <strong id="ship-draft-depth">1.8m / 11.2m</strong>
+          </div>
+          <div class="metric-box">
+            <span>Wind / Stability</span>
+            <strong id="ship-stability">100%</strong>
+          </div>
+          <div class="metric-box">
+            <span>Current Order</span>
+            <strong id="ship-order-readout">Anchor</strong>
+          </div>
+        </div>
+        <div class="order-scope-row">
+          <span>Issue Storm Warning To:</span>
+          <div class="scope-toggle">
+            <button id="scope-selected" class="scope-btn active" type="button">Selected Ship</button>
+            <button id="scope-class" class="scope-btn" type="button">Same Hull Type</button>
+            <button id="scope-all" class="scope-btn" type="button">All Ships</button>
+          </div>
+        </div>
+        <div class="order-buttons">
+          <button id="order-shelter" class="order-btn" type="button">
+            Seek Leeward Shelter
+            <small>Calm cove behind island</small>
+          </button>
+          <button id="order-anchor" class="order-btn" type="button">
+            Drop Heavy Anchor
+            <small>Resists drift in place</small>
+          </button>
+          <button id="order-channel" class="order-btn" type="button">
+            Hold Deep Channel
+            <small>Avoids shallow shoals</small>
+          </button>
+        </div>
+      </div>
+
+      <div id="instruments-panel" class="nautical-panel interactive">
+        <div class="inst-title">Meteorology Instruments</div>
+        <div class="inst-grid">
+          <button id="btn-calibrate-baro" class="inst-btn" type="button">
+            Barometer: Synced
+          </button>
+          <button id="btn-toggle-currents" class="inst-btn" type="button">
+            Currents: OFF
+          </button>
+          <button id="btn-align-compass" class="inst-btn" type="button">
+            Compass: True N
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Tutorial Card -->
+  <div id="tutorial-box" class="nautical-panel interactive hidden">
+    <div class="tut-header">
+      <span class="tut-step-badge" id="tut-step-badge">Step 1 of 4</span>
+      <button id="btn-tut-skip" class="scope-btn" type="button">Skip Tutorial</button>
+    </div>
+    <h3 class="tut-title" id="tut-title">Welcome, Historical Meteorologist</h3>
+    <p class="tut-body" id="tut-body"></p>
+    <div class="tut-footer">
+      <span style="font-size: 12px; color: var(--cyan-bright);" id="tut-hint"></span>
+      <button id="btn-tut-next" class="btn-primary" style="padding: 8px 18px; font-size: 14px; white-space: nowrap;" type="button">Next</button>
+    </div>
+  </div>
+
+  <!-- Concept Pop-up Modal -->
+  <div id="concept-modal" class="modal-backdrop hidden">
+    <div class="nautical-panel modal-card">
+      <div class="modal-eyebrow" id="concept-eyebrow">New Meteorology Concept</div>
+      <h2 class="modal-title" id="concept-title">Isobars &amp; Pressure Drops</h2>
+      <p class="modal-body" id="concept-body"></p>
+      <div class="modal-tip" id="concept-tip"></div>
+      <div style="display: flex; justify-content: flex-end;">
+        <button id="btn-concept-close" class="btn-primary" type="button">Got it — Resume</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="nautical-panel modal-card">
+      <div class="modal-eyebrow">K-12 Weather &amp; Naval Field Guide</div>
+      <h2 class="modal-title">Meteorology Glossary</h2>
+      <div id="glossary-list"></div>
+      <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+        <button id="btn-glossary-close" class="btn-primary" type="button">Back to Map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End-of-Storm Debrief Modal -->
+  <div id="debrief-modal" class="modal-backdrop hidden">
+    <div class="nautical-panel modal-card">
+      <div class="modal-eyebrow" id="debrief-rank">Chief Historical Meteorologist</div>
+      <h2 class="modal-title" id="debrief-title">1281 Typhoon Debriefing</h2>
+      <div class="debrief-grid">
+        <div class="debrief-stat">
+          <span>Fleet Survival</span>
+          <strong id="debrief-survival">80%</strong>
+        </div>
+        <div class="debrief-stat">
+          <span>Forecast Accuracy</span>
+          <strong id="debrief-accuracy">94%</strong>
+        </div>
+        <div class="debrief-stat">
+          <span>River Craft Saved</span>
+          <strong id="debrief-river">4 / 6</strong>
+        </div>
+        <div class="debrief-stat">
+          <span>Seagoing Ships Saved</span>
+          <strong id="debrief-seagoing">4 / 4</strong>
+        </div>
+      </div>
+      <p class="modal-body" id="debrief-summary"></p>
+      <div class="modal-tip" id="debrief-lesson"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <span style="font-family: 'SpaceMono', monospace; font-size: 12px; color: var(--amber);" id="debrief-stats-detail"></span>
+        <button id="btn-restart-game" class="btn-primary" type="button">Forecast Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
