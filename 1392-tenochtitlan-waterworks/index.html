@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Tenochtitlan Waterworks — Lake Texcoco Hydraulic Engineering</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralDisplay';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaUI';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --jade: #2E8B57;
+      --jade-bright: #3cb371;
+      --turquoise: #20B2AA;
+      --turquoise-glow: #48e5dc;
+      --obsidian: #1A1D24;
+      --obsidian-panel: rgba(26, 29, 36, 0.90);
+      --obsidian-soft: rgba(26, 29, 36, 0.78);
+      --limestone: #E8DFC8;
+      --limestone-muted: #c7bca1;
+      --gold: #D4AF37;
+      --gold-bright: #f2d06b;
+      --danger: #e05a47;
+      --salt: #88a2c4;
+      --font-display: 'SpectralDisplay', Georgia, serif;
+      --font-ui: 'VarelaUI', system-ui, -apple-system, sans-serif;
+      --safe-top: max(10px, env(safe-area-inset-top));
+      --safe-bottom: max(10px, env(safe-area-inset-bottom));
+      --safe-left: max(10px, env(safe-area-inset-left));
+      --safe-right: max(10px, env(safe-area-inset-right));
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #102a2e;
+      font-family: var(--font-ui);
+      color: var(--limestone);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ===== TITLE OVERLAY ===== */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(16, 42, 46, 0.38) 0%, rgba(16, 20, 26, 0.80) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(165deg, rgba(26, 29, 36, 0.95), rgba(18, 35, 38, 0.96));
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 28px 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(212, 175, 55, 0.28);
+      text-align: center;
+    }
+
+    .title-eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--turquoise-glow);
+      background: rgba(32, 178, 170, 0.14);
+      border: 1px solid rgba(32, 178, 170, 0.45);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+
+    .title-card h1 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.1;
+      color: var(--gold-bright);
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .title-subtitle {
+      margin: 0 0 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--limestone);
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .pillar {
+      background: rgba(232, 223, 200, 0.06);
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+
+    .pillar strong {
+      display: block;
+      color: var(--gold-bright);
+      margin-bottom: 3px;
+      font-size: 13px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 2px solid var(--gold-bright);
+      background: linear-gradient(180deg, #369c63 0%, #236e44 100%);
+      color: #fffdf5;
+      font-family: var(--font-display);
+      font-size: 19px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(212, 175, 55, 0.65);
+      background: rgba(26, 29, 36, 0.92);
+      color: var(--limestone);
+      font-family: var(--font-ui);
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(46, 139, 87, 0.28);
+      border-color: var(--gold-bright);
+    }
+
+    /* ===== TOP HUD ===== */
+    #top-hud {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-metrics {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--obsidian-panel);
+      border: 1.5px solid rgba(212, 175, 55, 0.55);
+      border-radius: 12px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .metric-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(232, 223, 200, 0.06);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .metric-label {
+      color: var(--limestone-muted);
+      font-size: 11.5px;
+    }
+
+    .metric-value {
+      font-weight: 700;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    .metric-value.jade { color: #6de09f; }
+    .metric-value.aqua { color: #5ce6df; }
+    .metric-value.gold { color: var(--gold-bright); }
+    .metric-value.warn { color: #ff8e72; }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .season-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--obsidian-panel);
+      border: 1.5px solid var(--turquoise);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 13.5px;
+      color: var(--limestone);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .season-badge.rainy {
+      border-color: #ff8e72;
+      background: rgba(62, 24, 24, 0.92);
+      color: #ffd9ce;
+    }
+
+    /* Goal strip */
+    #goal-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-self: flex-start;
+      background: rgba(26, 29, 36, 0.84);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      border-radius: 10px;
+      padding: 5px 11px;
+      font-size: 12.5px;
+      color: var(--limestone);
+    }
+
+    .goal-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .goal-item.done {
+      color: #6de09f;
+      text-decoration: line-through;
+      opacity: 0.88;
+    }
+
+    /* ===== TUTORIAL BANNER ===== */
+    #tutorial-card {
+      align-self: center;
+      max-width: 520px;
+      width: calc(100% - 16px);
+      background: linear-gradient(160deg, rgba(22, 42, 40, 0.96), rgba(26, 29, 36, 0.96));
+      border: 2px solid var(--gold-bright);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      margin-top: 6px;
+    }
+
+    .tut-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .tut-step-tag {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+
+    .tut-title {
+      margin: 0 0 4px;
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .tut-body {
+      margin: 0 0 10px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--limestone);
+    }
+
+    .tut-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tut-hint {
+      font-size: 12.5px;
+      color: var(--turquoise-glow);
+    }
+
+    /* ===== BOTTOM BUILD DOCK ===== */
+    #bottom-dock {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      align-items: center;
+    }
+
+    #tile-tooltip {
+      background: rgba(20, 24, 30, 0.94);
+      border: 1px solid rgba(32, 178, 170, 0.55);
+      border-radius: 10px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      color: var(--limestone);
+      max-width: 640px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .dock-bar {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--obsidian-panel);
+      border: 1.5px solid rgba(212, 175, 55, 0.6);
+      border-radius: 14px;
+      padding: 7px 9px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      max-width: 100%;
+    }
+
+    .tool-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 82px;
+      min-height: 54px;
+      padding: 6px 9px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(232, 223, 200, 0.22);
+      background: rgba(232, 223, 200, 0.06);
+      color: var(--limestone);
+      font-family: var(--font-ui);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+      position: relative;
+    }
+
+    .tool-btn:hover {
+      background: rgba(32, 178, 170, 0.18);
+      border-color: var(--turquoise);
+    }
+
+    .tool-btn.active {
+      background: rgba(46, 139, 87, 0.38);
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.35);
+      color: #fff;
+    }
+
+    .tool-btn.pulse-guide {
+      animation: pulseGold 1.2s infinite;
+      border-color: var(--gold-bright);
+    }
+
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(242, 208, 107, 0.4); }
+      50% { box-shadow: 0 0 14px 4px rgba(242, 208, 107, 0.85); }
+    }
+
+    .tool-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      text-align: center;
+    }
+
+    .tool-cost {
+      font-size: 11px;
+      color: var(--gold-bright);
+      margin-top: 2px;
+    }
+
+    .btn-season {
+      min-height: 54px;
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 2px solid var(--gold-bright);
+      background: linear-gradient(180deg, #2d9c92 0%, #1d6f68 100%);
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 118px;
+      transition: filter 0.12s ease, transform 0.1s ease;
+    }
+
+    .btn-season:hover {
+      filter: brightness(1.1);
+    }
+
+    .btn-season.pulse-guide {
+      animation: pulseGold 1.2s infinite;
+    }
+
+    .btn-season small {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      opacity: 0.9;
+    }
+
+    /* ===== MODALS (CONCEPT / GLOSSARY / ENDGAME) ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(12, 16, 22, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      max-width: 540px;
+      width: 100%;
+      max-height: 84dvh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, #1b222a 0%, #162a2c 100%);
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--turquoise-glow);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .modal-card h2 {
+      margin: 0 0 10px;
+      font-family: var(--font-display);
+      font-size: 24px;
+      color: var(--gold-bright);
+    }
+
+    .modal-section {
+      background: rgba(232, 223, 200, 0.06);
+      border-left: 3px solid var(--turquoise);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .modal-section.real-world {
+      border-left-color: var(--gold);
+    }
+
+    .modal-section strong {
+      display: block;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--gold-bright);
+      margin-bottom: 3px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    /* Glossary list */
+    .glossary-entry {
+      background: rgba(232, 223, 200, 0.05);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .glossary-entry h3 {
+      margin: 0 0 4px;
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: var(--gold-bright);
+    }
+
+    .glossary-entry p {
+      margin: 0 0 6px;
+      font-size: 13.5px;
+      line-height: 1.4;
+    }
+
+    .glossary-entry .rw-note {
+      font-size: 12.5px;
+      color: var(--turquoise-glow);
+    }
+
+    /* Season toast */
+    #season-toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 45;
+      background: rgba(20, 26, 32, 0.95);
+      border: 2px solid var(--gold-bright);
+      border-radius: 14px;
+      padding: 14px 22px;
+      text-align: center;
+      pointer-events: none;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      max-width: 420px;
+    }
+
+    #season-toast h3 {
+      margin: 0 0 4px;
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--gold-bright);
+    }
+
+    #season-toast p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--limestone);
+    }
+
+    /* Mobile / narrow responsive adjustments */
+    @media (max-width: 760px) {
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+      .hud-metrics {
+        padding: 4px 7px;
+        gap: 4px;
+      }
+      .metric-pill {
+        padding: 2px 6px;
+        font-size: 12px;
+      }
+      .metric-value {
+        font-size: 13px;
+      }
+      .tool-btn {
+        min-width: 68px;
+        min-height: 46px;
+        padding: 5px 6px;
+      }
+      .tool-name {
+        font-size: 11.5px;
+      }
+      .btn-season {
+        min-height: 46px;
+        min-width: 96px;
+        font-size: 14px;
+        padding: 6px 10px;
+      }
+      #goal-strip {
+        font-size: 11.5px;
+        gap: 6px;
+      }
+    }
+
+    @media (max-height: 480px) {
+      /* Compact landscape phone */
+      #title-overlay {
+        padding: 10px 16px;
+      }
+      .title-card {
+        padding: 14px 18px 14px;
+        max-height: calc(100dvh - 20px);
+        overflow-y: auto;
+      }
+      .title-eyebrow {
+        margin-bottom: 6px;
+        font-size: 11px;
+        padding: 3px 10px;
+      }
+      .title-card h1 {
+        font-size: 26px;
+        margin-bottom: 6px;
+      }
+      .title-subtitle {
+        font-size: 13px;
+        margin-bottom: 12px;
+        line-height: 1.35;
+      }
+      .title-pillars {
+        display: none;
+      }
+      .btn-primary {
+        min-height: 44px;
+        padding: 8px 22px;
+        font-size: 17px;
+      }
+      .dock-bar {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .tool-btn {
+        min-height: 44px;
+        min-width: 66px;
+        padding: 3px 6px;
+      }
+      .btn-season {
+        min-height: 44px;
+        padding: 4px 10px;
+        font-size: 13.5px;
+      }
+      #tile-tooltip {
+        display: none;
+      }
+      #tutorial-card {
+        padding: 7px 11px;
+        max-width: 390px;
+        align-self: flex-end;
+        margin-top: 2px;
+      }
+      .tut-title {
+        font-size: 15px;
+      }
+      .tut-body {
+        margin-bottom: 5px;
+        font-size: 12px;
+        line-height: 1.3;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Title Overlay (sits over live animated Lake Texcoco world) -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">Lake Texcoco Hydraulic Simulation</div>
+      <h1>Tenochtitlan Waterworks</h1>
+      <p class="title-subtitle">
+        Serve as Chief Hydraulic Planner of the island capital. Engineer chinampa floating gardens, turquoise canoe canals, freshwater aqueducts, and saltwater dikes to feed the city and survive the Rainy Season flood surge.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar">
+          <strong>Grow Food</strong>
+          Build chinampa gardens next to freshwater canals for rich maize &amp; squash harvests.
+        </div>
+        <div class="pillar">
+          <strong>Manage Water</strong>
+          Channel highland springs via aqueducts and block eastern brackish saltwater with dikes.
+        </div>
+        <div class="pillar">
+          <strong>Real Engineering</strong>
+          Unlock K–12 field guide notes linking ancient waterworks to modern civil engineering.
+        </div>
+      </div>
+      <button id="btn-start-game" class="btn-primary" type="button">Begin Planning</button>
+    </div>
+  </div>
+
+  <!-- In-Game HUD Layer -->
+  <div id="ui-layer" class="hidden">
+    <!-- Top HUD -->
+    <div id="top-hud">
+      <div class="hud-row">
+        <div class="hud-metrics interactive" aria-label="City Metrics">
+          <div class="metric-pill" title="Food produced per season by healthy chinampas">
+            <span class="metric-label">Food</span>
+            <span id="val-food" class="metric-value jade">0</span>
+          </div>
+          <div class="metric-pill" title="Clean spring water supply reaching the city">
+            <span class="metric-label">Freshwater</span>
+            <span id="val-water" class="metric-value aqua">40%</span>
+          </div>
+          <div class="metric-pill" title="Protection against eastern saltwater surges and floods">
+            <span class="metric-label">Flood Guard</span>
+            <span id="val-flood" class="metric-value">20%</span>
+          </div>
+          <div class="metric-pill" title="City population thriving in Tenochtitlan">
+            <span class="metric-label">Pop</span>
+            <span id="val-pop" class="metric-value">100</span>
+          </div>
+          <div class="metric-pill" title="Jade &amp; Labor budget available for building">
+            <span class="metric-label">Jade</span>
+            <span id="val-jade" class="metric-value gold">120</span>
+          </div>
+        </div>
+
+        <div class="hud-actions interactive">
+          <div id="season-badge" class="season-badge">
+            <span id="val-season">Season 1 · Dry</span>
+          </div>
+          <button id="btn-glossary" class="btn-secondary" type="button">Field Guide</button>
+          <button id="btn-mute" class="btn-secondary" type="button" aria-label="Toggle Audio">Sound: On</button>
+        </div>
+      </div>
+
+      <div id="goal-strip" class="interactive">
+        <strong style="color: var(--gold-bright);">Goals:</strong>
+        <span id="goal-pop" class="goal-item">Pop 100/220</span>
+        <span id="goal-food" class="goal-item">Food 0/55</span>
+        <span id="goal-water" class="goal-item">Freshwater 40%/75%</span>
+        <span id="goal-flood" class="goal-item">Survive Flood Surge</span>
+      </div>
+
+      <!-- Interactive Tutorial Card -->
+      <div id="tutorial-card" class="interactive hidden">
+        <div class="tut-header">
+          <span id="tut-step-tag" class="tut-step-tag">Step 1 of 4</span>
+          <button id="btn-tut-skip" class="btn-secondary" style="min-height: 28px; padding: 3px 10px; font-size: 12px;" type="button">Skip Guide</button>
+        </div>
+        <h3 id="tut-title" class="tut-title">Welcome, Chief Planner!</h3>
+        <p id="tut-body" class="tut-body"></p>
+        <div class="tut-footer">
+          <span id="tut-hint" class="tut-hint"></span>
+          <button id="btn-tut-next" class="btn-secondary hidden" type="button">Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Build Dock -->
+    <div id="bottom-dock">
+      <div id="tile-tooltip" class="hidden">Tap any shallow lake tile to build.</div>
+      <div class="dock-bar interactive" role="toolbar" aria-label="Hydraulic Engineering Tools">
+        <button class="tool-btn active" data-tool="chinampa" type="button">
+          <span class="tool-name">Chinampa</span>
+          <span class="tool-cost">15 Jade</span>
+        </button>
+        <button class="tool-btn" data-tool="canal" type="button">
+          <span class="tool-name">Canoe Canal</span>
+          <span class="tool-cost">8 Jade</span>
+        </button>
+        <button class="tool-btn" data-tool="aqueduct" type="button">
+          <span class="tool-name">Aqueduct</span>
+          <span class="tool-cost">18 Jade</span>
+        </button>
+        <button class="tool-btn" data-tool="dike" type="button">
+          <span class="tool-name">Salt Dike</span>
+          <span class="tool-cost">16 Jade</span>
+        </button>
+        <button class="tool-btn" data-tool="causeway" type="button">
+          <span class="tool-name">Causeway</span>
+          <span class="tool-cost">14 Jade</span>
+        </button>
+        <button class="tool-btn" data-tool="clear" type="button">
+          <span class="tool-name">Clear</span>
+          <span class="tool-cost">Refund 50%</span>
+        </button>
+        <button id="btn-next-season" class="btn-season" type="button">
+          <span>Next Season</span>
+          <small id="next-season-sub">Simulate Harvest</small>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Season Toast -->
+  <div id="season-toast" class="hidden">
+    <h3 id="toast-title">Dry Season Harvest</h3>
+    <p id="toast-body"></p>
+  </div>
+
+  <!-- Concept Explanation Modal -->
+  <div id="concept-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div id="concept-tag" class="modal-tag">Engineering Concept</div>
+      <h2 id="concept-title">Chinampa Floating Garden</h2>
+      <div class="modal-section">
+        <strong>How It Works</strong>
+        <span id="concept-plain"></span>
+      </div>
+      <div class="modal-section real-world">
+        <strong>Real-World Engineering Connection</strong>
+        <span id="concept-realworld"></span>
+      </div>
+      <div class="modal-section" style="border-left-color: #6de09f;">
+        <strong>In Your City Grid</strong>
+        <span id="concept-rule"></span>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-concept-close" class="btn-primary" style="min-height: 42px; font-size: 16px; padding: 8px 22px;" type="button">Got It!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary / Field Guide Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-tag">K–12 Hydraulic Engineering</div>
+      <h2>Lake Texcoco Field Guide</h2>
+      <div id="glossary-list"></div>
+      <div class="modal-actions">
+        <button id="btn-glossary-close" class="btn-primary" style="min-height: 42px; font-size: 16px; padding: 8px 22px;" type="button">Close Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Retry Modal -->
+  <div id="endgame-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="text-align: center;">
+      <div id="endgame-tag" class="modal-tag">Milestone Complete</div>
+      <h2 id="endgame-title">Tenochtitlan Thrives!</h2>
+      <p id="endgame-body" style="font-size: 15px; line-height: 1.5; margin-bottom: 14px;"></p>
+      <div id="endgame-stats" class="modal-section" style="text-align: left;"></div>
+      <div class="modal-actions" style="justify-content: center;">
+        <button id="btn-continue-sandbox" class="btn-secondary hidden" type="button">Keep Building</button>
+        <button id="btn-restart-game" class="btn-primary" style="min-height: 44px; font-size: 17px;" type="button">New Lake Plan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

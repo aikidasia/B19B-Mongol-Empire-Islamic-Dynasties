@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Plague Port Forecaster — Ragusa 1347</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="on-title">
+    <!-- Top Parchment Header / HUD Bar -->
+    <header id="hud-bar" class="parchment-bar" aria-label="Port Status Bar">
+      <div class="hud-left">
+        <div class="date-badge" id="hud-date">
+          <span class="date-day" id="hud-day">Day 1</span>
+          <span class="date-year" id="hud-calendar">Oct 1347</span>
+        </div>
+        <div class="speed-controls" role="group" aria-label="Simulation Speed">
+          <button id="btn-pause" class="icon-btn" title="Pause / Play (Space)" aria-label="Pause or Play">⏸</button>
+          <button id="btn-speed-1" class="speed-btn active" data-speed="1">1×</button>
+          <button id="btn-speed-2" class="speed-btn" data-speed="2">2×</button>
+          <button id="btn-speed-4" class="speed-btn" data-speed="4">4×</button>
+        </div>
+      </div>
+
+      <div class="hud-stats" id="hud-stats">
+        <div class="stat-pill stat-health" title="Healthy City Population &amp; Active Plague Cases">
+          <span class="stat-label">City Cases</span>
+          <span class="stat-value" id="stat-cases">0</span>
+        </div>
+        <div class="stat-pill stat-incubating" title="Estimated Hidden Incubating Cases">
+          <span class="stat-label">Incubating</span>
+          <span class="stat-value" id="stat-incubating">0</span>
+        </div>
+        <div class="stat-pill stat-food" title="City Grain &amp; Food Supply">
+          <span class="stat-label">Supplies</span>
+          <span class="stat-value" id="stat-food">85%</span>
+        </div>
+        <div class="stat-pill stat-treasury" title="Port Trade Treasury (Ducats)">
+          <span class="stat-label">Treasury</span>
+          <span class="stat-value" id="stat-treasury">1,200</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-glossary" class="parchment-btn sm-btn" title="Open Epidemiological Glossary (G)">
+          Glossary <span class="badge-count" id="glossary-count">0</span>
+        </button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio (M)" aria-label="Toggle Mute">🔊</button>
+      </div>
+    </header>
+
+    <!-- Main Split Workspace: Interactive Port Map + Parchment Dashboard -->
+    <main id="workspace">
+      <!-- Left/Top: Interactive Mediterranean Map Canvas -->
+      <section id="map-panel" aria-label="Mediterranean Maritime Map">
+        <canvas id="map-canvas"></canvas>
+
+        <!-- Map Legend Overlay (bottom-left of map) -->
+        <div id="map-legend" class="map-chip">
+          <span class="legend-item"><i class="dot dot-sailing"></i>Sailing</span>
+          <span class="legend-item"><i class="dot dot-held"></i>Quarantine</span>
+          <span class="legend-item"><i class="dot dot-infected"></i>Infected</span>
+          <span class="legend-item"><i class="dot dot-cleared"></i>Cleared</span>
+        </div>
+
+        <!-- Active Workflow Tools Strip (top-left of map) -->
+        <div id="workflow-strip" class="map-chip" aria-label="Unlocked Port Tools">
+          <span class="wf-title">Port Tools:</span>
+          <span id="wf-badges" class="wf-badges"></span>
+        </div>
+
+        <!-- Selected Ship Floating Inspector Card -->
+        <div id="ship-inspector" class="parchment-card hidden" role="dialog" aria-label="Ship Inspection">
+          <div class="inspector-header">
+            <div>
+              <h3 id="insp-name">San Marco</h3>
+              <p id="insp-meta" class="muted-text">From Venice • Grain • 24 Crew</p>
+            </div>
+            <button id="btn-close-insp" class="icon-btn sm-icon" aria-label="Close Inspector">✕</button>
+          </div>
+          <div class="inspector-body">
+            <div class="insp-row">
+              <span>Bill of Health:</span>
+              <strong id="insp-bill" class="pill-tag">Clean</strong>
+            </div>
+            <div class="insp-row">
+              <span>Status:</span>
+              <strong id="insp-status">Arriving</strong>
+            </div>
+            <div class="insp-row" id="insp-hold-row">
+              <span>Quarantine Progress:</span>
+              <strong id="insp-hold">0 / 30 days</strong>
+            </div>
+            <div class="insp-row" id="insp-screen-row">
+              <span>Physician Screening:</span>
+              <strong id="insp-screen">Not inspected</strong>
+            </div>
+            <p id="insp-note" class="insp-note"></p>
+          </div>
+          <div class="inspector-actions" id="insp-actions">
+            <button id="btn-act-inspect" class="parchment-btn secondary">Inspect</button>
+            <button id="btn-act-hold" class="parchment-btn amber">Hold (<span id="act-hold-days">30</span>d)</button>
+            <button id="btn-act-cargo" class="parchment-btn teal hidden">Unload Cargo Only</button>
+            <button id="btn-act-clear" class="parchment-btn green">Clear to Dock</button>
+            <button id="btn-act-turn" class="parchment-btn crimson">Turn Away</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right/Bottom: Parchment Forecaster Dashboard -->
+      <aside id="dashboard-panel" aria-label="Epidemiological Forecaster Dashboard">
+        <!-- Mobile / Compact Tab Switcher -->
+        <nav id="dash-tabs" class="dash-tabs" role="tablist">
+          <button class="dash-tab active" data-tab="policy" role="tab">Policy &amp; Forecast</button>
+          <button class="dash-tab" data-tab="graphs" role="tab">Graphs</button>
+          <button class="dash-tab" data-tab="queue" role="tab">
+            Ships <span class="tab-badge" id="queue-badge">0</span>
+          </button>
+        </nav>
+
+        <div id="dash-scroll">
+          <!-- Section 1: Quarantine Policy & Forecaster -->
+          <section class="dash-section active-tab" data-section="policy">
+            <div class="section-head">
+              <h2>Quarantine Policy &amp; Forecaster</h2>
+              <span class="policy-days-readout" id="policy-days-label">30 Days</span>
+            </div>
+
+            <div class="preset-row">
+              <button class="preset-btn" data-days="0">
+                <strong>0 Days</strong>
+                <span>Open Port</span>
+              </button>
+              <button class="preset-btn active" data-days="30">
+                <strong>30 Days</strong>
+                <span>Trentino</span>
+              </button>
+              <button class="preset-btn" data-days="40">
+                <strong>40 Days</strong>
+                <span>Quarantine</span>
+              </button>
+            </div>
+
+            <div class="slider-row">
+              <label for="policy-slider">Custom Hold:</label>
+              <input id="policy-slider" type="range" min="0" max="45" step="1" value="30">
+              <span id="slider-val">30d</span>
+            </div>
+
+            <div class="auto-policy-row">
+              <label class="toggle-label">
+                <input id="chk-auto-hold" type="checkbox" checked>
+                <span>Auto-apply hold rule to new arrivals</span>
+              </label>
+            </div>
+
+            <!-- Live Forecast Impact Box -->
+            <div class="forecast-box" id="forecast-box">
+              <div class="forecast-title">30-Day Forecast for <span id="fc-days">30</span>-Day Hold</div>
+              <div class="forecast-grid">
+                <div class="fc-metric">
+                  <span class="fc-label">Outbreak Risk</span>
+                  <strong id="fc-risk" class="fc-val risk-low">Low (12%)</strong>
+                </div>
+                <div class="fc-metric">
+                  <span class="fc-label">Trade Disruption</span>
+                  <strong id="fc-trade" class="fc-val trade-med">Moderate (-24%)</strong>
+                </div>
+              </div>
+              <p id="fc-summary" class="fc-summary">
+                Dubrovnik's 30-day trentino catches most onboard outbreaks while keeping grain ships flowing.
+              </p>
+            </div>
+          </section>
+
+          <!-- Section 2: Epidemiological Line-Graph Dashboard -->
+          <section class="dash-section" data-section="graphs">
+            <div class="section-head">
+              <h2>Outbreak &amp; Incubation Curve</h2>
+              <span class="mini-legend">
+                <i class="swatch sw-inc"></i>Incubating
+                <i class="swatch sw-sym"></i>Active
+                <i class="swatch sw-fc"></i>Forecast
+              </span>
+            </div>
+            <div class="chart-frame">
+              <canvas id="chart-epidemic"></canvas>
+            </div>
+
+            <div class="section-head mt-sm">
+              <h2>Trade &amp; Supplies vs. Hold</h2>
+              <span class="mini-legend">
+                <i class="swatch sw-food"></i>Supplies
+                <i class="swatch sw-trade"></i>Trade
+              </span>
+            </div>
+            <div class="chart-frame">
+              <canvas id="chart-trade"></canvas>
+            </div>
+          </section>
+
+          <!-- Section 3: Port Arrival & Quarantine Queue -->
+          <section class="dash-section" data-section="queue">
+            <div class="section-head">
+              <h2>Harbor Arrival &amp; Quarantine Queue</h2>
+              <span class="muted-text" id="queue-count-text">0 ships in port</span>
+            </div>
+            <div id="ship-queue-list" class="ship-queue-list">
+              <div class="empty-queue">Watch the Adriatic lanes — merchant cogs are approaching Ragusa.</div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Title Screen Overlay (over live animated Mediterranean map) -->
+    <div id="title-overlay" class="modal-backdrop title-backdrop">
+      <div class="title-card parchment-card">
+        <img src="assets/sprites/wax_seal.png" alt="Ragusa Port Seal" class="title-seal">
+        <p class="title-kicker">Republic of Ragusa (Dubrovnik) • 1347–1351</p>
+        <h1 class="game-title">Plague Port Forecaster</h1>
+        <p class="title-subtitle">
+          Serve as Port Health Magistrate. Track Mediterranean shipping lanes, forecast incubation curves,
+          and balance <strong>outbreak containment</strong> against <strong>vital maritime trade</strong>.
+        </p>
+        <div class="title-facts">
+          <div class="fact-chip"><strong>30-Day Trentino</strong><span>Dubrovnik's 1377 rule</span></div>
+          <div class="fact-chip"><strong>40-Day Quarantine</strong><span>Venice's extended hold</span></div>
+        </div>
+        <div class="title-actions">
+          <button id="btn-start-game" class="parchment-btn primary lg-btn">Begin Magistracy</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Onboarding Tutorial Overlay -->
+    <div id="tutorial-overlay" class="tutorial-container hidden" aria-live="polite">
+      <div class="tutorial-card parchment-card">
+        <div class="tutorial-portrait-wrap">
+          <img src="assets/sprites/magistrate_portrait.png" alt="Chief Magistrate" class="magistrate-img">
+        </div>
+        <div class="tutorial-content">
+          <div class="tutorial-step-tag" id="tut-step-tag">Step 1 of 5</div>
+          <h3 id="tut-title">Welcome, Port Health Magistrate</h3>
+          <p id="tut-body"></p>
+          <div class="tutorial-actions">
+            <button id="btn-tut-skip" class="parchment-btn ghost sm-btn">Skip Guide</button>
+            <button id="btn-tut-next" class="parchment-btn primary sm-btn">Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Concept Auto-Popup Explanation Modal -->
+    <div id="concept-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="concept-card parchment-card">
+        <div class="concept-header">
+          <img src="assets/sprites/magistrate_portrait.png" alt="Magistrate" class="concept-avatar">
+          <div>
+            <span class="concept-kicker" id="concept-kicker">New Public Health Concept</span>
+            <h2 id="concept-title">Incubation Period</h2>
+          </div>
+        </div>
+        <p id="concept-plain" class="concept-plain"></p>
+        <div class="concept-callout">
+          <strong>14th-Century Context:</strong>
+          <span id="concept-history"></span>
+        </div>
+        <div class="concept-callout modern">
+          <strong>Real-World Connection:</strong>
+          <span id="concept-modern"></span>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-concept-ok" class="parchment-btn primary">Understood</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Glossary Modal -->
+    <div id="glossary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="glossary-card parchment-card">
+        <div class="modal-header-row">
+          <h2>Magistrate's Epidemiological Glossary</h2>
+          <button id="btn-close-glossary" class="icon-btn" aria-label="Close Glossary">✕</button>
+        </div>
+        <p class="muted-text">Plain-language definitions of public health and trade concepts discovered during your term.</p>
+        <div id="glossary-list" class="glossary-list"></div>
+      </div>
+    </div>
+
+    <!-- End-of-Campaign / Game Over Report Modal -->
+    <div id="end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="end-card parchment-card">
+        <img src="assets/sprites/wax_seal.png" alt="Wax Seal" class="end-seal">
+        <p id="end-kicker" class="title-kicker">120-Day Plague Wave Report</p>
+        <h2 id="end-title">Ragusa Stands Resilient!</h2>
+        <p id="end-summary" class="end-summary"></p>
+        <div id="end-stats-grid" class="end-stats-grid"></div>
+        <div id="end-comparison" class="concept-callout"></div>
+        <div class="modal-footer end-actions">
+          <button id="btn-restart" class="parchment-btn primary">Test New Policy</button>
+          <button id="btn-endless" class="parchment-btn secondary hidden">Continue Endless</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

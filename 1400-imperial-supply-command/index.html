@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Imperial Supply Command</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Persistent Top Command Bar (Hidden on Title) -->
+    <header id="top-bar" class="top-bar hidden" aria-label="Imperial Status Bar">
+      <div class="top-bar-left">
+        <img src="assets/imperial_crest.png" alt="Imperial Crest" class="brand-crest">
+        <div class="brand-meta">
+          <h1 class="brand-title">Imperial Supply Command</h1>
+          <div id="era-subtitle" class="era-subtitle">Era I: River Valley Foundations</div>
+        </div>
+      </div>
+
+      <!-- Five Eras Progression Track -->
+      <div id="era-track" class="era-track" role="list" aria-label="Five Eras Progression"></div>
+
+      <!-- Core Imperial Metrics & Controls -->
+      <div class="top-bar-right">
+        <div class="stat-pill stat-cohesion" id="stat-cohesion" title="Keep Imperial Cohesion above 0% through Era V">
+          <span class="stat-label">Cohesion</span>
+          <span class="stat-value" id="val-cohesion">78%</span>
+        </div>
+        <div class="stat-pill stat-gold" id="stat-gold" title="Imperial Treasury in Gold">
+          <span class="stat-label">Treasury</span>
+          <span class="stat-value" id="val-gold">240g</span>
+        </div>
+        <div class="stat-pill stat-grain" id="stat-grain" title="Total Grain Stored Across Empire">
+          <span class="stat-label">Grain</span>
+          <span class="stat-value" id="val-grain">310</span>
+        </div>
+        <div class="stat-pill stat-season" id="stat-season" title="Current Season and Turn">
+          <span class="stat-label" id="val-turn">Turn 1/15</span>
+          <span class="stat-value" id="val-season">Dry Season</span>
+        </div>
+        <button id="btn-glossary" class="icon-btn" type="button" aria-label="Open Vocabulary Glossary" title="Vocabulary Glossary">
+          📖 <span class="btn-label-desktop">Glossary</span>
+        </button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound" title="Mute / Unmute Audio">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- Panel Switcher Navigation -->
+    <nav id="panel-tabs" class="panel-tabs hidden" role="tablist" aria-label="Command Desk Panels">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-panel="map" id="tab-map" type="button">
+        <span class="tab-icon">🗺️</span>
+        <span class="tab-text">Campaign Map</span>
+        <span class="tab-badge hidden" id="badge-map">!</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-panel="ledger" id="tab-ledger" type="button">
+        <span class="tab-icon">📜</span>
+        <span class="tab-text">Granary &amp; Treasury</span>
+        <span class="tab-badge hidden" id="badge-ledger">!</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-panel="diplomacy" id="tab-diplomacy" type="button">
+        <span class="tab-icon">⚖️</span>
+        <span class="tab-text">Diplomatic Table</span>
+        <span class="tab-badge hidden" id="badge-diplomacy">!</span>
+      </button>
+      <div class="tab-spacer"></div>
+      <button id="btn-advance-season" class="wax-btn advance-btn" type="button">
+        <span class="wax-dot"></span>
+        <span>Advance Season →</span>
+      </button>
+    </nav>
+
+    <!-- Main Multi-Panel Command Workspace -->
+    <main id="workspace" class="workspace">
+      <!-- PANEL 1: CAMPAIGN TIMELINE MAP (Live canvas also serves as Title backdrop) -->
+      <section id="panel-map" class="panel panel-map active" aria-label="Campaign Timeline Map">
+        <div class="map-stage" id="map-stage">
+          <canvas id="campaign-canvas"></canvas>
+
+          <!-- Floating Weather & Legend Chip on Map -->
+          <div id="map-weather-banner" class="map-weather-banner hidden">
+            <span id="weather-icon" class="weather-icon">☀️</span>
+            <div class="weather-info">
+              <strong id="weather-title">Dry Season</strong>
+              <span id="weather-desc">Roads are clear; river crossings operate normally.</span>
+            </div>
+          </div>
+
+          <div id="map-legend" class="map-legend hidden">
+            <span class="legend-item"><i class="swatch swatch-ok"></i> Smooth Flow</span>
+            <span class="legend-item"><i class="swatch swatch-warn"></i> Strained</span>
+            <span class="legend-item"><i class="swatch swatch-crit"></i> Bottleneck</span>
+          </div>
+        </div>
+
+        <!-- Side Inspector Drawer for Selected Region or Supply Route -->
+        <aside id="map-inspector" class="map-inspector hidden" aria-label="Theater Inspector">
+          <div id="inspector-content" class="inspector-content"></div>
+        </aside>
+      </section>
+
+      <!-- PANEL 2: GRANARY & TREASURY LEDGER -->
+      <section id="panel-ledger" class="panel panel-ledger" aria-label="Granary and Treasury Ledger">
+        <div class="panel-scroll">
+          <div class="panel-header-row">
+            <div>
+              <h2 class="panel-heading">Granary &amp; Treasury Ledger</h2>
+              <p class="panel-subcopy">
+                Balance seasonal <button class="vocab-term" data-term="reserve" type="button">reserves</button>, dispatch grain shipments along supply routes, and invest in <button class="vocab-term" data-term="infrastructure" type="button">infrastructure</button>.
+              </p>
+            </div>
+            <div id="ledger-summary-pills" class="ledger-summary-pills"></div>
+          </div>
+
+          <!-- Real-World Connection Callout -->
+          <div id="real-world-box" class="real-world-box"></div>
+
+          <!-- Quick Grain Dispatch Bar -->
+          <div class="ledger-card dispatch-card">
+            <h3 class="card-title">📦 Dispatch Emergency Grain Shipment</h3>
+            <p class="card-hint">
+              Transfer grain from a surplus province to a hungry frontier. Routes with low <button class="vocab-term" data-term="throughput" type="button">throughput</button> suffer <button class="vocab-term" data-term="attrition" type="button">attrition</button>.
+            </p>
+            <div class="dispatch-controls">
+              <label class="field-group">
+                <span>From Province</span>
+                <select id="ship-from"></select>
+              </label>
+              <label class="field-group">
+                <span>To Province</span>
+                <select id="ship-to"></select>
+              </label>
+              <label class="field-group">
+                <span>Amount</span>
+                <select id="ship-amount">
+                  <option value="20">20 Grain (15g)</option>
+                  <option value="40" selected>40 Grain (25g)</option>
+                  <option value="60">60 Grain (35g)</option>
+                </select>
+              </label>
+              <button id="btn-send-shipment" class="brass-btn" type="button">Send Convoy</button>
+            </div>
+            <div id="dispatch-preview" class="dispatch-preview"></div>
+          </div>
+
+          <!-- Provincial Ledger Table -->
+          <div class="ledger-card">
+            <h3 class="card-title">🌾 Provincial Granaries, Upkeep &amp; Investments</h3>
+            <div class="table-wrap">
+              <table class="ledger-table" id="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Province</th>
+                    <th>Grain Stock</th>
+                    <th>Net / Season</th>
+                    <th>Gold / Upkeep</th>
+                    <th>Status</th>
+                    <th>Infrastructure Upgrade</th>
+                  </tr>
+                </thead>
+                <tbody id="ledger-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: DIPLOMATIC TREATY TABLE -->
+      <section id="panel-diplomacy" class="panel panel-diplomacy" aria-label="Diplomatic Treaty Table">
+        <div class="panel-scroll">
+          <div class="panel-header-row">
+            <div>
+              <h2 class="panel-heading">Diplomatic Treaty Table</h2>
+              <p class="panel-subcopy">
+                Negotiate <button class="vocab-term" data-term="treaty" type="button">treaties</button> with neighboring powers to secure border supply corridors, boost <button class="vocab-term" data-term="tariff" type="button">tariffs</button>, and strengthen imperial <button class="vocab-term" data-term="cohesion" type="button">cohesion</button>.
+              </p>
+            </div>
+            <div id="diplomacy-summary" class="ledger-summary-pills"></div>
+          </div>
+
+          <div id="faction-grid" class="faction-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- TITLE OVERLAY (Floats cleanly over live animated parchment map) -->
+    <div id="title-overlay" class="overlay title-overlay">
+      <div class="title-card">
+        <img src="assets/imperial_crest.png" alt="Imperial Supply Command Seal" class="title-crest">
+        <div class="title-eyebrow">Grand Logistics &amp; Historical Strategy</div>
+        <h1 class="title-main">Imperial Supply Command</h1>
+        <p class="title-desc">
+          Guide an empire across <strong>Five Eras</strong>. Master terrain geometry, seasonal monsoons, granary budgets, and diplomatic treaties to keep <strong>Imperial Cohesion</strong> alive.
+        </p>
+        <div class="title-highlights">
+          <span>🗺️ Campaign Map</span>
+          <span>📜 Granary Ledger</span>
+          <span>⚖️ Treaty Table</span>
+        </div>
+        <div class="title-actions">
+          <button id="btn-start-game" class="wax-btn start-btn" type="button">
+            Begin Command
+          </button>
+          <button id="btn-start-skip-tut" class="ghost-btn" type="button">
+            Quick Start (Skip Tutorial)
+          </button>
+        </div>
+        <div id="best-record" class="best-record hidden"></div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE TUTORIAL WIZARD OVERLAY -->
+    <div id="tutorial-overlay" class="tutorial-banner hidden" role="dialog" aria-live="polite" aria-label="Interactive Tutorial">
+      <div class="tutorial-inner">
+        <div class="tutorial-step-badge" id="tut-step-badge">Step 1 of 3</div>
+        <h3 class="tutorial-title" id="tut-title">Reading the Campaign Map</h3>
+        <p class="tutorial-body" id="tut-body"></p>
+        <div class="tutorial-actions">
+          <button id="btn-tut-skip" class="ghost-btn small-btn" type="button">Skip Guide</button>
+          <button id="btn-tut-next" class="brass-btn small-btn" type="button">Next Step →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUTO-TRIGGERED CONCEPT POP-UP / TURN REPORT MODAL -->
+    <div id="concept-modal" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="concept-title">
+      <div class="modal-card">
+        <div class="modal-ribbon" id="concept-ribbon">New Concept Unlocked</div>
+        <h2 class="modal-title" id="concept-title">Monsoon Floods Arrive</h2>
+        <div class="modal-body" id="concept-body"></div>
+        <div class="modal-realworld hidden" id="concept-realworld"></div>
+        <div class="modal-footer">
+          <button id="btn-concept-ok" class="wax-btn" type="button">Understood</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VOCABULARY GLOSSARY MODAL -->
+    <div id="glossary-modal" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="glossary-title">
+      <div class="modal-card glossary-card">
+        <div class="modal-ribbon">Plain-Language Guide</div>
+        <h2 class="modal-title" id="glossary-title">Strategist's Glossary</h2>
+        <p class="modal-intro">Tap any underlined word in the command desk to view its definition anytime.</p>
+        <div id="glossary-list" class="glossary-list"></div>
+        <div class="modal-footer">
+          <button id="btn-glossary-close" class="brass-btn" type="button">Close Glossary</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- INLINE VOCABULARY POPOVER -->
+    <div id="vocab-popover" class="vocab-popover hidden" role="tooltip">
+      <div class="vocab-popover-head">
+        <strong id="vocab-pop-term">Throughput</strong>
+        <button id="vocab-pop-close" class="vocab-close" type="button" aria-label="Close definition">✕</button>
+      </div>
+      <p id="vocab-pop-def"></p>
+      <div id="vocab-pop-example" class="vocab-example"></div>
+    </div>
+
+    <!-- VICTORY / DEFEAT SUMMARY MODAL -->
+    <div id="gameover-modal" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="modal-card gameover-card">
+        <img src="assets/imperial_crest.png" alt="Imperial Seal" class="gameover-crest">
+        <div class="modal-ribbon" id="gameover-ribbon">Chronicle Complete</div>
+        <h2 class="modal-title" id="gameover-title">Grand Imperial Victory</h2>
+        <p class="modal-body" id="gameover-body"></p>
+        <div id="gameover-stats" class="gameover-stats"></div>
+        <div class="modal-footer">
+          <button id="btn-play-again" class="wax-btn" type="button">Command New Empire</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST FEEDBACK -->
+    <div id="toast-bar" class="toast-bar hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

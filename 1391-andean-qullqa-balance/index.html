@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Andean Qullqa Balance</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralDisplay';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaBody';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-dark: #1d140e;
+      --panel-bg: rgba(34, 22, 14, 0.88);
+      --panel-border: rgba(226, 179, 92, 0.55);
+      --gold: #f0c05a;
+      --gold-bright: #ffe08a;
+      --terracotta: #d95d39;
+      --emerald: #4caf73;
+      --lapis: #4b8ec8;
+      --cream: #f8eedc;
+      --muted: #cdbca4;
+      --danger: #e85046;
+      --warn: #e8a43a;
+      --font-display: 'SpectralDisplay', Georgia, serif;
+      --font-body: 'VarelaBody', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--cream);
+      font-family: var(--font-body);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* Interactive surfaces */
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Top Khipu HUD Bar */
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: linear-gradient(180deg, rgba(31, 20, 13, 0.92), rgba(25, 16, 10, 0.84));
+      border: 1.5px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-season-badge {
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: var(--gold-bright);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .hud-weather-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(240, 192, 90, 0.35);
+      color: var(--cream);
+      white-space: nowrap;
+    }
+
+    .hud-weather-pill.drought {
+      background: rgba(217, 93, 57, 0.28);
+      border-color: var(--terracotta);
+      color: #ffd5c2;
+    }
+
+    .hud-weather-pill.frost {
+      background: rgba(75, 142, 200, 0.28);
+      border-color: #79b8ec;
+      color: #d7eeff;
+    }
+
+    .hud-khipu-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .khipu-stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(226, 179, 92, 0.3);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 13px;
+    }
+
+    .khipu-knots {
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .khipu-knot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 4px rgba(240, 192, 90, 0.6);
+      transition: transform 0.2s, opacity 0.2s;
+    }
+
+    .khipu-knot.empty {
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow: none;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      min-width: 38px;
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1.5px solid var(--panel-border);
+      background: rgba(45, 30, 19, 0.92);
+      color: var(--gold-bright);
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.12s, background 0.15s, border-color 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(74, 49, 30, 0.96);
+      border-color: var(--gold-bright);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Forecast strip (unlocked Season 4+) */
+    .forecast-strip {
+      align-self: center;
+      margin-top: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(28, 19, 13, 0.9);
+      border: 1.5px solid rgba(240, 192, 90, 0.5);
+      font-size: 13px;
+      color: var(--gold-bright);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .forecast-strip.danger {
+      border-color: #f07d52;
+      background: rgba(78, 28, 18, 0.92);
+      color: #ffd8c2;
+    }
+
+    /* Main workspace layout: central scale viewport + bottom/side tier deck */
+    .play-layout {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* Center status banner anchored above bottom deck, leaving Phaser Balance Scale unobstructed */
+    .scale-readout-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      margin-top: auto;
+    }
+
+    .scale-pill {
+      background: rgba(24, 15, 9, 0.88);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 5px 12px;
+      font-size: 13px;
+      color: var(--cream);
+      text-align: center;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+      max-width: 92vw;
+    }
+
+    .scale-pill.ok {
+      border-color: rgba(76, 175, 115, 0.7);
+      color: #d6f8e2;
+    }
+
+    .scale-pill.warn {
+      border-color: rgba(232, 164, 58, 0.85);
+      color: #ffe8b8;
+    }
+
+    .scale-pill.crit {
+      border-color: rgba(232, 80, 70, 0.9);
+      background: rgba(78, 18, 16, 0.92);
+      color: #ffd1ce;
+    }
+
+    /* 3-Tier Qullqa Depot Grid */
+    .tiers-deck {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .tier-card {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 5px 18px rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(4px);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .tier-card.tier-puna {
+      border-top: 3px solid #79b8ec;
+    }
+
+    .tier-card.tier-suni {
+      border-top: 3px solid var(--gold);
+    }
+
+    .tier-card.tier-quechua {
+      border-top: 3px solid var(--emerald);
+    }
+
+    .tier-card.deficit {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 1px rgba(232, 80, 70, 0.5), 0 5px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .tier-card.tutorial-focus {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 0 2px rgba(255, 224, 138, 0.85), 0 0 22px rgba(240, 192, 90, 0.45);
+    }
+
+    .tier-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .tier-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .tier-name {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--gold-bright);
+      line-height: 1.15;
+    }
+
+    .tier-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.2;
+    }
+
+    .stability-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .stability-text {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .stability-bar {
+      width: 68px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .stability-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+
+    /* Mit'a labor row */
+    .mita-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(226, 179, 92, 0.24);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
+    .mita-label {
+      font-size: 12px;
+      color: var(--cream);
+      line-height: 1.2;
+    }
+
+    .mita-label strong {
+      color: var(--gold-bright);
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .step-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--panel-border);
+      background: rgba(66, 44, 27, 0.95);
+      color: var(--gold-bright);
+      font-family: var(--font-body);
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s, background 0.12s;
+    }
+
+    .step-btn:hover:not(:disabled) {
+      background: rgba(98, 66, 39, 0.98);
+      border-color: var(--gold-bright);
+    }
+
+    .step-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .step-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .step-val {
+      min-width: 18px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    /* Depot bins row */
+    .bins-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .depot-bin {
+      background: rgba(18, 11, 7, 0.55);
+      border: 1px solid rgba(226, 179, 92, 0.25);
+      border-radius: 8px;
+      padding: 5px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .depot-bin.shortage {
+      border-color: var(--danger);
+      background: rgba(92, 22, 18, 0.45);
+    }
+
+    .bin-top {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bin-icon {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+    }
+
+    .bin-count {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cream);
+    }
+
+    .bin-name {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .bin-delta {
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .bin-delta.pos { color: #7ce6a0; }
+    .bin-delta.neg { color: #ff9c94; }
+    .bin-delta.neu { color: var(--muted); }
+
+    .bin-transfers {
+      display: flex;
+      gap: 3px;
+      width: 100%;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    .xfer-btn {
+      flex: 1;
+      min-height: 26px;
+      padding: 2px 4px;
+      border-radius: 6px;
+      border: 1px solid rgba(240, 192, 90, 0.42);
+      background: rgba(62, 42, 25, 0.92);
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s, background 0.12s;
+    }
+
+    .xfer-btn:hover:not(:disabled) {
+      background: rgba(96, 65, 36, 0.98);
+      border-color: var(--gold-bright);
+    }
+
+    .xfer-btn:active:not(:disabled) {
+      transform: scale(0.93);
+    }
+
+    .xfer-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .tier-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .buffer-tag {
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(76, 175, 115, 0.2);
+      border: 1px solid rgba(76, 175, 115, 0.5);
+      color: #9ff0ba;
+    }
+
+    .buffer-tag.low {
+      background: rgba(232, 164, 58, 0.22);
+      border-color: rgba(232, 164, 58, 0.6);
+      color: #ffe09e;
+    }
+
+    .buffer-tag.crit {
+      background: rgba(232, 80, 70, 0.25);
+      border-color: rgba(232, 80, 70, 0.7);
+      color: #ffb8b3;
+    }
+
+    /* Bottom Action Bar */
+    .action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(180deg, rgba(31, 20, 13, 0.92), rgba(22, 14, 9, 0.94));
+      border: 1.5px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 7px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .action-hint {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.25;
+      flex: 1;
+    }
+
+    .action-hint strong {
+      color: var(--gold-bright);
+    }
+
+    .primary-btn {
+      min-height: 42px;
+      padding: 8px 20px;
+      border-radius: 10px;
+      border: 2px solid #ffe08a;
+      background: linear-gradient(180deg, #d87a2a, #a74c1d);
+      color: #fffaf0;
+      font-family: var(--font-display);
+      font-size: 17px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.4);
+      transition: transform 0.12s, filter 0.15s;
+      white-space: nowrap;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .primary-btn.tutorial-focus {
+      box-shadow: 0 0 0 3px rgba(255, 224, 138, 0.9), 0 0 24px rgba(240, 192, 90, 0.6);
+    }
+
+    /* Fullscreen Overlays (Title, Modals, Victory/Game Over) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(16, 10, 6, 0.58);
+      backdrop-filter: blur(3px);
+      pointer-events: auto;
+    }
+
+    .overlay-backdrop.title-mode {
+      background: radial-gradient(circle at 50% 42%, rgba(20, 12, 7, 0.25), rgba(14, 9, 5, 0.68));
+      backdrop-filter: none;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none !important;
+    }
+
+    .title-card {
+      width: min(560px, 94vw);
+      background: linear-gradient(180deg, rgba(36, 23, 14, 0.92), rgba(24, 15, 9, 0.95));
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.68);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-emblem {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-emblem img {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+    }
+
+    .title-heading {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 42px);
+      color: var(--gold-bright);
+      line-height: 1.08;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--cream);
+      line-height: 1.4;
+      max-width: 460px;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      margin: 4px 0;
+    }
+
+    .pillar-chip {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(240, 192, 90, 0.35);
+      border-radius: 10px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pillar-chip img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+    }
+
+    .pillar-chip strong {
+      color: var(--gold-bright);
+      font-size: 13px;
+    }
+
+    .title-btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    /* Educational Modal & Tutorial Card */
+    .edu-modal {
+      width: min(540px, 94vw);
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(38, 24, 15, 0.97), rgba(25, 16, 10, 0.98));
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .edu-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .edu-portrait {
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      border: 1.5px solid var(--gold);
+      background: rgba(0, 0, 0, 0.35);
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .edu-kicker {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .edu-title {
+      margin: 2px 0 0;
+      font-family: var(--font-display);
+      font-size: 23px;
+      color: var(--gold-bright);
+      line-height: 1.15;
+    }
+
+    .edu-body {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--cream);
+      margin: 0;
+    }
+
+    .edu-callout {
+      background: rgba(240, 192, 90, 0.12);
+      border-left: 3px solid var(--gold);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #f6e7c8;
+    }
+
+    .edu-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .secondary-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--panel-border);
+      background: rgba(54, 36, 22, 0.9);
+      color: var(--cream);
+      font-family: var(--font-body);
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--gold-bright);
+    }
+
+    /* Floating Tutorial Coach Banner (non-blocking so user can interact!) */
+    .tutorial-coach {
+      position: fixed;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: min(560px, 94vw);
+      background: linear-gradient(180deg, rgba(42, 27, 16, 0.96), rgba(28, 18, 11, 0.97));
+      border: 2px solid var(--gold-bright);
+      border-radius: 13px;
+      padding: 8px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .tutorial-coach.hidden {
+      display: none !important;
+    }
+
+    .tutorial-coach img {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      border: 1px solid var(--gold);
+      background: rgba(0, 0, 0, 0.3);
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .tutorial-copy {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tutorial-step-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .tutorial-text {
+      font-size: 13.5px;
+      line-height: 1.38;
+      color: var(--cream);
+      margin-top: 2px;
+    }
+
+    .tutorial-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    /* Glossary list */
+    .glossary-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .glossary-item {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(226, 179, 92, 0.28);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+
+    .glossary-term {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--gold-bright);
+      margin-bottom: 2px;
+    }
+
+    .glossary-def {
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--cream);
+    }
+
+    /* Season Toast */
+    .season-toast {
+      position: fixed;
+      top: 66px;
+      right: 16px;
+      z-index: 22;
+      max-width: min(340px, 88vw);
+      background: rgba(30, 19, 12, 0.94);
+      border: 1.5px solid var(--gold);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--cream);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+
+    .season-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* End screen stats */
+    .audit-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+
+    .audit-stat {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(240, 192, 90, 0.35);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .audit-val {
+      font-family: var(--font-display);
+      font-size: 24px;
+      color: var(--gold-bright);
+    }
+
+    .audit-lbl {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Responsive adjustments for narrow editor pane & phones */
+    @media (max-width: 900px) {
+      .hud-top {
+        padding: 5px 8px;
+      }
+      .hud-season-badge {
+        font-size: 15px;
+      }
+      .tier-card {
+        padding: 7px 8px;
+      }
+      .tier-name {
+        font-size: 14.5px;
+      }
+    }
+
+    /* Mobile Portrait (390x844) */
+    @media (max-width: 720px) and (orientation: portrait) {
+      #ui-root {
+        padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px;
+      }
+      .hud-top {
+        padding-left: 52px; /* Clear top-left host Play menu */
+        gap: 6px;
+      }
+      .hud-khipu-group {
+        gap: 6px;
+      }
+      .khipu-stat {
+        padding: 3px 7px;
+        font-size: 12px;
+      }
+      .tiers-deck {
+        grid-template-columns: 1fr;
+        max-height: 52dvh;
+        overflow-y: auto;
+        padding-right: 2px;
+        gap: 6px;
+      }
+      .step-btn {
+        width: 36px;
+        height: 36px;
+      }
+      .xfer-btn {
+        min-height: 32px;
+        font-size: 13px;
+      }
+      .action-bar {
+        flex-wrap: wrap;
+        padding: 6px 10px;
+      }
+      .action-hint {
+        font-size: 12px;
+      }
+      .primary-btn {
+        width: 100%;
+        min-height: 44px;
+      }
+      .tutorial-coach {
+        top: 64px;
+        padding: 10px;
+      }
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Mobile Landscape (844x390) */
+    @media (max-height: 460px) and (orientation: landscape) {
+      #ui-root {
+        padding: 4px 8px;
+      }
+      .hud-top {
+        padding: 3px 8px 3px 48px;
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      .hud-season-badge {
+        font-size: 13px;
+      }
+      .hud-weather-pill {
+        font-size: 11px;
+        padding: 2px 7px;
+      }
+      .khipu-stat {
+        padding: 2px 7px;
+        font-size: 11.5px;
+      }
+      .icon-btn {
+        min-height: 30px;
+        min-width: 32px;
+        padding: 3px 8px;
+        font-size: 11.5px;
+      }
+      .forecast-strip {
+        margin-top: 2px;
+        padding: 2px 10px;
+        font-size: 11.5px;
+      }
+      .play-layout {
+        margin-top: 2px;
+        gap: 4px;
+      }
+      .tier-card {
+        padding: 5px 6px;
+        gap: 3px;
+      }
+      .tier-name {
+        font-size: 13px;
+      }
+      .tier-sub {
+        display: none;
+      }
+      .mita-row {
+        padding: 2px 6px;
+      }
+      .step-btn {
+        width: 26px;
+        height: 26px;
+        font-size: 14px;
+      }
+      .depot-bin {
+        padding: 3px 2px;
+        gap: 1px;
+      }
+      .bin-icon {
+        width: 18px;
+        height: 18px;
+      }
+      .bin-name {
+        display: none;
+      }
+      .xfer-btn {
+        min-height: 22px;
+        font-size: 11px;
+      }
+      .action-bar {
+        padding: 4px 10px;
+      }
+      .primary-btn {
+        min-height: 36px;
+        padding: 5px 14px;
+        font-size: 15px;
+      }
+      .scale-pill {
+        font-size: 11.5px;
+        padding: 3px 9px;
+      }
+      .tutorial-coach {
+        top: 44px;
+        padding: 8px 10px;
+      }
+      .tutorial-coach img {
+        width: 40px;
+        height: 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="ui-root"></div>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
