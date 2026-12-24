@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Siege Artillery Train</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment-bg: #f4ebd8;
+      --parchment-panel: rgba(245, 236, 217, 0.94);
+      --parchment-dark: #dfd0b0;
+      --ink-primary: #2a1e14;
+      --ink-muted: #5a4634;
+      --ochre: #b5762e;
+      --crimson: #992e25;
+      --crimson-hover: #b3382e;
+      --slate: #43525e;
+      --moss: #4d623b;
+      --border-ink: #6b533b;
+      --shadow-ink: 0 4px 16px rgba(42, 30, 20, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e5d5b5;
+      color: var(--ink-primary);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Parchment Panel Base */
+    .parchment-card {
+      background: var(--parchment-panel);
+      border: 2px solid var(--border-ink);
+      border-radius: 6px;
+      box-shadow: var(--shadow-ink), inset 0 0 0 2px rgba(181, 118, 46, 0.18);
+      color: var(--ink-primary);
+    }
+
+    .mono {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(244, 235, 216, 0.35), rgba(42, 30, 20, 0.45));
+      pointer-events: auto;
+    }
+
+    .title-panel {
+      width: min(560px, 94vw);
+      padding: 24px 26px 22px;
+      text-align: center;
+      position: relative;
+    }
+
+    .title-badge {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--crimson);
+      border-bottom: 1px solid var(--border-ink);
+      padding-bottom: 4px;
+      margin-bottom: 8px;
+    }
+
+    .title-panel h1 {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      color: var(--ink-primary);
+    }
+
+    .title-subtitle {
+      margin: 0 0 16px;
+      font-size: clamp(14px, 2.2vw, 17px);
+      color: var(--ink-muted);
+      line-height: 1.4;
+    }
+
+    .stage-select-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .stage-pill {
+      background: var(--parchment-dark);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 5px;
+      padding: 8px 6px;
+      cursor: pointer;
+      font-family: 'Spectral', serif;
+      color: var(--ink-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-height: 54px;
+      transition: transform 0.12s, background 0.12s, border-color 0.12s;
+    }
+
+    .stage-pill:hover:not(:disabled) {
+      background: #efe2c6;
+      transform: translateY(-1px);
+    }
+
+    .stage-pill.selected {
+      background: #fff6e3;
+      border: 2px solid var(--crimson);
+      box-shadow: 0 0 0 2px rgba(153, 46, 37, 0.2);
+    }
+
+    .stage-pill:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .stage-pill-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--crimson);
+    }
+
+    .stage-pill-name {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .stage-pill-seals {
+      font-size: 12px;
+      color: var(--ochre);
+    }
+
+    .btn-primary {
+      background: var(--crimson);
+      color: #fdf6e7;
+      border: 2px solid #5e1812;
+      border-radius: 6px;
+      padding: 12px 28px;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 19px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      min-height: 48px;
+      box-shadow: 0 3px 0 #5e1812, 0 6px 14px rgba(42, 30, 20, 0.28);
+      transition: transform 0.08s, background 0.12s;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--crimson-hover);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #5e1812;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--parchment-dark);
+      color: var(--ink-primary);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 5px;
+      padding: 8px 14px;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      min-height: 40px;
+      transition: background 0.12s, transform 0.08s;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #eee1c5;
+    }
+
+    .btn-secondary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .title-hint {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-left: 44px; /* Safe margin for host Play menu in top-left */
+    }
+
+    .hud-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stage-label {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+
+    .hud-meter-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .hud-meter-label {
+      color: var(--ink-muted);
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .meter-track {
+      width: 78px;
+      height: 11px;
+      background: #d5c3a0;
+      border: 1px solid var(--border-ink);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    .meter-fill.breach { background: var(--crimson); }
+    .meter-fill.tempo { background: var(--ochre); }
+    .meter-fill.hp { background: var(--moss); }
+
+    .hud-stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(107, 83, 59, 0.12);
+      border: 1px solid rgba(107, 83, 59, 0.35);
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 13px;
+    }
+
+    .hud-actions-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 6px 10px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      background: var(--parchment-panel);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 5px;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: #fff6e3;
+    }
+
+    /* Tutorial Banner */
+    #tutorial-banner {
+      align-self: center;
+      max-width: min(640px, 94vw);
+      padding: 10px 14px;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-left: 5px solid var(--crimson);
+    }
+
+    .tutorial-copy {
+      font-size: 14px;
+      line-height: 1.35;
+    }
+
+    .tutorial-step-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--crimson);
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* Feedback Toast */
+    #status-banner {
+      align-self: center;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 4px;
+      background: rgba(42, 30, 20, 0.86);
+      color: #f8eed9;
+      border: 1px solid var(--ochre);
+      margin-top: 6px;
+      text-align: center;
+      max-width: 90vw;
+      transition: opacity 0.25s;
+    }
+
+    /* Bottom Control Deck */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control-deck {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 14px;
+      flex-wrap: wrap;
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .sliders-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      flex: 1 1 320px;
+    }
+
+    .slider-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 155px;
+      flex: 1 1 155px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      min-height: 34px;
+      border: 1.5px solid var(--border-ink);
+      background: var(--parchment-dark);
+      border-radius: 4px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      color: var(--ink-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-btn:active {
+      background: #cbb68d;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--crimson);
+      height: 24px;
+      cursor: pointer;
+    }
+
+    .tactical-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tac-btn {
+      min-height: 44px;
+      padding: 6px 11px;
+      background: var(--parchment-dark);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 5px;
+      color: var(--ink-primary);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .tac-btn span.sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .tac-btn:hover:not(:disabled) {
+      background: #efe2c6;
+    }
+
+    .tac-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .fire-btn {
+      min-width: 112px;
+      min-height: 48px;
+      padding: 8px 18px;
+      font-size: 18px;
+    }
+
+    /* Modals (Logistics, Field Manual, Results) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(34, 24, 15, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(560px, 95vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 20px 22px;
+    }
+
+    .modal-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--crimson);
+      margin-bottom: 4px;
+    }
+
+    .modal-card h2 {
+      margin: 0 0 10px;
+      font-size: clamp(21px, 3.5vw, 27px);
+      line-height: 1.15;
+    }
+
+    .modal-body-text {
+      font-size: 15px;
+      line-height: 1.48;
+      margin: 0 0 12px;
+    }
+
+    .science-callout {
+      background: rgba(77, 98, 59, 0.12);
+      border-left: 4px solid var(--moss);
+      padding: 10px 12px;
+      border-radius: 0 4px 4px 0;
+      margin: 10px 0 16px;
+      font-size: 14px;
+      line-height: 1.42;
+    }
+
+    .science-callout strong {
+      display: block;
+      color: var(--moss);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    /* Ox-Team Logistics Rows */
+    .cargo-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .cargo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background: rgba(107, 83, 59, 0.09);
+      border: 1px solid rgba(107, 83, 59, 0.35);
+      border-radius: 5px;
+    }
+
+    .cargo-info strong {
+      display: block;
+      font-size: 15px;
+    }
+
+    .cargo-info small {
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .cargo-stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cargo-val {
+      min-width: 28px;
+      text-align: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+    }
+
+    .logistics-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+      text-align: center;
+    }
+
+    .summary-cell {
+      background: var(--parchment-dark);
+      border: 1px solid var(--border-ink);
+      border-radius: 4px;
+      padding: 7px 6px;
+    }
+
+    .summary-cell small {
+      display: block;
+      font-size: 11px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .summary-cell strong {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+    }
+
+    /* Field Manual Tabs */
+    .manual-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .manual-tab {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid var(--border-ink);
+      background: var(--parchment-dark);
+      cursor: pointer;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+    }
+
+    .manual-tab.active {
+      background: var(--crimson);
+      color: #fdf6e7;
+      border-color: #5e1812;
+    }
+
+    .result-seals {
+      font-size: 30px;
+      color: var(--crimson);
+      margin: 6px 0 10px;
+      letter-spacing: 6px;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    /* Mobile / Compact Responsive Reflow */
+    @media (max-width: 760px) {
+      #hud-top {
+        padding-left: 42px;
+        gap: 6px;
+      }
+      .hud-strip {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .meter-track {
+        width: 54px;
+      }
+      .control-deck {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+      .sliders-group {
+        gap: 8px;
+      }
+      .slider-box {
+        min-width: 135px;
+      }
+      .step-btn {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+        min-height: 40px;
+      }
+      .fire-btn {
+        min-width: 96px;
+        padding: 8px 14px;
+        font-size: 16px;
+      }
+    }
+
+    @media (max-width: 460px) {
+      .stage-select-row {
+        grid-template-columns: 1fr;
+      }
+      .logistics-summary, .result-stats {
+        grid-template-columns: 1fr;
+      }
+      .hud-stage-label {
+        font-size: 13px;
+      }
+      #tutorial-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+      .sliders-group {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        flex: 1 1 100%;
+      }
+      .slider-box {
+        min-width: 0;
+        width: 100%;
+      }
+      input[type="range"] {
+        min-width: 0;
+      }
+      .tactical-group {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .modal-backdrop {
+        padding: 6px;
+      }
+      .modal-card {
+        width: min(740px, 96vw);
+        padding: 10px 14px;
+      }
+      .modal-card h2 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      .modal-body-text {
+        font-size: 12px;
+        line-height: 1.3;
+        margin: 0 0 6px;
+      }
+      .cargo-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin: 6px 0;
+      }
+      .cargo-row {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 6px 8px;
+        gap: 4px;
+      }
+      .cargo-info strong {
+        font-size: 12px;
+      }
+      .cargo-info small {
+        display: none;
+      }
+      .cargo-stepper {
+        justify-content: space-between;
+      }
+      .logistics-summary, .result-stats {
+        margin: 6px 0;
+        gap: 6px;
+      }
+      .summary-cell {
+        padding: 4px;
+      }
+      .science-callout {
+        margin: 6px 0 8px;
+        padding: 6px 8px;
+        font-size: 12px;
+        line-height: 1.3;
+      }
+      .modal-footer {
+        margin-top: 6px;
+      }
+      .btn-primary {
+        padding: 8px 18px;
+        font-size: 15px;
+        min-height: 40px;
+      }
+      .title-panel {
+        padding: 12px 18px;
+      }
+      .title-panel h1 {
+        font-size: 24px;
+      }
+      .title-subtitle {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .stage-select-row {
+        margin-bottom: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay (over live animated parchment battlefield) -->
+  <div id="title-overlay">
+    <div class="parchment-card title-panel">
+      <div class="title-badge">1453 Artillery Schematic • Physics &amp; Logistics</div>
+      <h1>Siege Artillery Train</h1>
+      <p class="title-subtitle">
+        Command the cast-iron bombard as <strong>Master of Artillery</strong>. Balance corned powder,
+        firing elevation, ox-team wagon weight, and earthwork defenses to breach medieval ramparts.
+      </p>
+      <div class="stage-select-row" id="title-stage-list"></div>
+      <button id="btn-start-game" class="btn-primary" disabled>Loading Blueprint...</button>
+      <div class="title-hint" id="title-control-hint">
+        Adjust angle &amp; powder charge, or drag directly on the bombard to aim.
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Gameplay HUD Overlay -->
+  <div id="ui-layer" class="hidden">
+    <div>
+      <div id="hud-top">
+        <div class="parchment-card hud-strip interactive">
+          <span class="hud-stage-label" id="hud-stage-name">Stage 1</span>
+          <div class="hud-meter-group">
+            <span class="hud-meter-label">Breach</span>
+            <div class="meter-track"><div class="meter-fill breach" id="meter-breach"></div></div>
+            <span class="mono" id="val-breach">0%</span>
+          </div>
+          <div class="hud-meter-group">
+            <span class="hud-meter-label">Tempo</span>
+            <div class="meter-track"><div class="meter-fill tempo" id="meter-tempo"></div></div>
+            <span class="mono" id="val-tempo">100s</span>
+          </div>
+          <div class="hud-meter-group">
+            <span class="hud-meter-label">Battery</span>
+            <div class="meter-track"><div class="meter-fill hp" id="meter-hp"></div></div>
+            <span class="mono" id="val-hp">100%</span>
+          </div>
+          <span class="hud-stat-pill">Shot: <strong class="mono" id="val-ammo">10</strong></span>
+          <span class="hud-stat-pill">Wind: <strong class="mono" id="val-wind">0</strong></span>
+        </div>
+
+        <div class="hud-actions-top interactive">
+          <button class="icon-btn" id="btn-manual" title="Master's Field Manual">Manual</button>
+          <button class="icon-btn" id="btn-mute" title="Toggle Sound">SFX</button>
+          <button class="icon-btn" id="btn-menu" title="Campaign Menu">Menu</button>
+        </div>
+      </div>
+
+      <div id="tutorial-banner" class="parchment-card interactive hidden">
+        <div class="tutorial-copy">
+          <span class="tutorial-step-tag" id="tut-step-tag">Interactive Tutorial • Step 1/4</span>
+          <span id="tut-step-text">Raise the barrel elevation angle to around 38°–45°.</span>
+        </div>
+        <button class="btn-secondary" id="btn-skip-tut">Skip</button>
+      </div>
+
+      <div style="display:flex; justify-content:center;">
+        <div id="status-banner" class="hidden"></div>
+      </div>
+    </div>
+
+    <div id="hud-bottom">
+      <div class="parchment-card control-deck interactive">
+        <div class="sliders-group">
+          <div class="slider-box">
+            <div class="slider-header">
+              <span>Elevation Angle</span>
+              <span class="mono" id="val-angle">38°</span>
+            </div>
+            <div class="slider-row">
+              <button class="step-btn" id="btn-angle-minus" aria-label="Decrease angle">-</button>
+              <input type="range" id="slider-angle" min="10" max="70" step="1" value="38">
+              <button class="step-btn" id="btn-angle-plus" aria-label="Increase angle">+</button>
+            </div>
+          </div>
+
+          <div class="slider-box">
+            <div class="slider-header">
+              <span>Corned Powder Charge</span>
+              <span class="mono" id="val-powder">68%</span>
+            </div>
+            <div class="slider-row">
+              <button class="step-btn" id="btn-powder-minus" aria-label="Decrease powder">-</button>
+              <input type="range" id="slider-powder" min="20" max="100" step="1" value="68">
+              <button class="step-btn" id="btn-powder-plus" aria-label="Increase powder">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tactical-group">
+          <button class="tac-btn" id="btn-gabion" title="Deploy Gabion Earthwork Basket (G)">
+            <span>Gabion</span>
+            <span class="sub" id="sub-gabion">x2</span>
+          </button>
+          <button class="tac-btn" id="btn-reposition" title="Reposition Carriage to Dodge Fire (R)">
+            <span>Reposition</span>
+            <span class="sub" id="sub-reposition">Ready</span>
+          </button>
+          <button class="tac-btn" id="btn-smoke" title="Deploy Smoke Screen (Q)">
+            <span>Smoke</span>
+            <span class="sub" id="sub-smoke">Locked</span>
+          </button>
+          <button class="btn-primary fire-btn" id="btn-fire">FIRE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ox-Team Transport Logistics Modal -->
+  <div id="logistics-modal" class="modal-backdrop hidden">
+    <div class="parchment-card modal-card">
+      <div class="modal-kicker">Ox-Team Supply Train • Logistics Prep</div>
+      <h2 id="log-title">Pack the Artillery Wagon</h2>
+      <p class="modal-body-text" id="log-desc">
+        Balance heavy cast-iron shot, corned gunpowder, and wicker gabions before crossing the muddy road.
+        Overloading the wagon bogs down the oxen and costs Siege Tempo!
+      </p>
+      <div class="cargo-grid">
+        <div class="cargo-row">
+          <div class="cargo-info">
+            <strong>Heavy Iron Cannonballs (45 kg each)</strong>
+            <small>Breaches timber and stone walls. Too few risks running dry!</small>
+          </div>
+          <div class="cargo-stepper">
+            <button class="step-btn" id="log-shot-minus">-</button>
+            <span class="cargo-val" id="log-shot-val">10</span>
+            <button class="step-btn" id="log-shot-plus">+</button>
+          </div>
+        </div>
+        <div class="cargo-row">
+          <div class="cargo-info">
+            <strong>Corned Powder Kegs (22 kg each)</strong>
+            <small>Grants bonus powder efficiency &amp; steadier high-charge shots.</small>
+          </div>
+          <div class="cargo-stepper">
+            <button class="step-btn" id="log-powder-minus">-</button>
+            <span class="cargo-val" id="log-powder-val">8</span>
+            <button class="step-btn" id="log-powder-plus">+</button>
+          </div>
+        </div>
+        <div class="cargo-row">
+          <div class="cargo-info">
+            <strong>Gabion Earthwork Baskets (60 kg each)</strong>
+            <small>Shields the bombard crew from enemy counter-battery fire.</small>
+          </div>
+          <div class="cargo-stepper">
+            <button class="step-btn" id="log-gabion-minus">-</button>
+            <span class="cargo-val" id="log-gabion-val">2</span>
+            <button class="step-btn" id="log-gabion-plus">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="logistics-summary">
+        <div class="summary-cell">
+          <small>Wagon Load</small>
+          <strong id="log-weight-val">746 kg</strong>
+        </div>
+        <div class="summary-cell">
+          <small>Mud Traction</small>
+          <strong id="log-traction-val">Balanced</strong>
+        </div>
+        <div class="summary-cell">
+          <small>Tempo Impact</small>
+          <strong id="log-tempo-val">-6s march</strong>
+        </div>
+      </div>
+      <div class="science-callout">
+        <strong>Real-World Logistics &amp; Friction</strong>
+        Wet mud increases <em>rolling resistance</em>: every extra kilogram pushes wagon wheels deeper into the ruts, forcing the ox team to burn more stamina and slowing your arrival.
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="btn-launch-march">March Ox-Team</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Educational Pop-Up Wizard / Master's Field Manual -->
+  <div id="edu-modal" class="modal-backdrop hidden">
+    <div class="parchment-card modal-card">
+      <div class="modal-kicker" id="edu-kicker">Master's Field Manual • New Concept</div>
+      <div class="manual-tabs hidden" id="manual-tabs"></div>
+      <h2 id="edu-title">Parabolic Trajectory</h2>
+      <p class="modal-body-text" id="edu-body"></p>
+      <div class="science-callout">
+        <strong>Real-World Science &amp; Engineering</strong>
+        <span id="edu-realworld"></span>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="btn-edu-close">Understood</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Modal -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="parchment-card modal-card" style="text-align:center;">
+      <div class="modal-kicker" id="res-kicker">Siege Report</div>
+      <h2 id="res-title">Fortification Breached!</h2>
+      <div class="result-seals" id="res-seals"></div>
+      <p class="modal-body-text" id="res-desc"></p>
+      <div class="result-stats">
+        <div class="summary-cell">
+          <small>Tempo Left</small>
+          <strong id="res-tempo">0s</strong>
+        </div>
+        <div class="summary-cell">
+          <small>Shots Fired</small>
+          <strong id="res-shots">0</strong>
+        </div>
+        <div class="summary-cell">
+          <small>Siege Score</small>
+          <strong id="res-score">0</strong>
+        </div>
+      </div>
+      <div class="science-callout" style="text-align:left;">
+        <strong>Master of Artillery Debrief</strong>
+        <span id="res-debrief"></span>
+      </div>
+      <div class="modal-footer" style="justify-content:center;">
+        <button class="btn-secondary" id="btn-res-retry">Retry Stage</button>
+        <button class="btn-secondary" id="btn-res-menu">Campaign Map</button>
+        <button class="btn-primary" id="btn-res-next">Next Siege</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

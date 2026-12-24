@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Ledgers of Rumelia — 1380 Timar &amp; Gazi Frontier</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ivory: #F5EFE0;
+      --parchment: #EDE2C8;
+      --parchment-dark: #DECBA8;
+      --crimson: #8B1E24;
+      --crimson-dark: #631217;
+      --gold: #C9972C;
+      --gold-light: #E7C770;
+      --ink: #2B1D16;
+      --ink-muted: #5C4636;
+      --olive: #4A6B41;
+      --lapis: #2E5A78;
+      --winter: #3B5F7A;
+      --shadow: 0 8px 28px rgba(43, 29, 22, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2B1D16;
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Parchment panel style */
+    .parchment-panel {
+      background: linear-gradient(180deg, var(--ivory) 0%, var(--parchment) 100%);
+      border: 2px solid var(--crimson);
+      box-shadow: inset 0 0 0 2px var(--gold), var(--shadow);
+      border-radius: 8px;
+      color: var(--ink);
+    }
+
+    /* Top HUD bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(245, 239, 224, 0.95);
+      border: 1.5px solid var(--crimson);
+      box-shadow: inset 0 0 0 1px rgba(201, 151, 44, 0.7), 0 3px 10px rgba(43, 29, 22, 0.25);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 14px;
+      line-height: 1.15;
+    }
+
+    .hud-pill.season-pill {
+      background: linear-gradient(180deg, var(--crimson) 0%, var(--crimson-dark) 100%);
+      color: var(--ivory);
+      border-color: var(--gold);
+      font-weight: 700;
+      padding: 6px 12px;
+    }
+
+    .hud-pill.season-pill.winter {
+      background: linear-gradient(180deg, #2D4D66 0%, #1D3549 100%);
+      border-color: #B8D4E8;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      display: block;
+    }
+
+    .hud-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .hud-val.warn {
+      color: #A61C1C;
+    }
+
+    .hud-val.good {
+      color: var(--olive);
+    }
+
+    .btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      border-radius: 6px;
+      border: 1.5px solid var(--crimson);
+      background: linear-gradient(180deg, var(--ivory) 0%, var(--parchment-dark) 100%);
+      color: var(--ink);
+      padding: 7px 12px;
+      min-height: 38px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 2px 6px rgba(43, 29, 22, 0.2);
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #FFFDF7 0%, #E7D6B6 100%);
+      box-shadow: 0 3px 9px rgba(43, 29, 22, 0.28);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #9E242B 0%, var(--crimson-dark) 100%);
+      color: var(--ivory);
+      border-color: var(--gold);
+      box-shadow: inset 0 0 0 1px rgba(231, 199, 112, 0.45), 0 3px 10px rgba(43, 29, 22, 0.32);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #B22A32 0%, #77171D 100%);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #D9AA3C 0%, #B3811E 100%);
+      color: #2B1D16;
+      border-color: #6B4A0B;
+    }
+
+    .btn-sm {
+      font-size: 13px;
+      padding: 4px 9px;
+      min-height: 32px;
+    }
+
+    /* Chronicle Banner (Seasonal Report Toast) */
+    #chronicle-banner {
+      align-self: center;
+      max-width: 680px;
+      width: min(94vw, 680px);
+      padding: 9px 14px;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+      border-left: 5px solid var(--crimson);
+    }
+
+    #chronicle-banner.blizzard {
+      border-left-color: var(--winter);
+      background: linear-gradient(180deg, #EDF4F8 0%, #DCE8F0 100%);
+    }
+
+    /* Bottom workspace bar + Register Ledger */
+    #bottom-area {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      margin-top: auto;
+    }
+
+    #map-hint-bar {
+      background: rgba(245, 239, 224, 0.92);
+      border: 1.5px solid var(--gold);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 13px;
+      color: var(--ink);
+      max-width: 310px;
+      box-shadow: 0 3px 10px rgba(43, 29, 22, 0.22);
+    }
+
+    /* Register Ledger Drawer */
+    #ledger-panel {
+      margin-left: auto;
+      width: min(460px, 95vw);
+      max-height: min(62dvh, 490px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: max-height 0.2s ease;
+    }
+
+    #ledger-panel.collapsed {
+      max-height: 54px;
+    }
+
+    .ledger-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: linear-gradient(180deg, var(--crimson) 0%, var(--crimson-dark) 100%);
+      color: var(--ivory);
+      border-bottom: 2px solid var(--gold);
+    }
+
+    .ledger-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ledger-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--parchment-dark);
+      border-bottom: 1.5px solid var(--crimson);
+    }
+
+    .ledger-tab {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 8px 4px;
+      border: none;
+      border-right: 1px solid rgba(139, 30, 36, 0.25);
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+      min-height: 38px;
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .ledger-tab:last-child {
+      border-right: none;
+    }
+
+    .ledger-tab.active {
+      background: var(--ivory);
+      color: var(--crimson);
+      box-shadow: inset 0 -3px 0 var(--crimson);
+    }
+
+    .ledger-body {
+      padding: 10px 12px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ledger-row {
+      background: rgba(255, 253, 247, 0.82);
+      border: 1px solid rgba(139, 30, 36, 0.28);
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ledger-row.highlighted {
+      border: 2px solid var(--gold);
+      background: #FFFDF2;
+      box-shadow: 0 0 0 2px rgba(201, 151, 44, 0.25);
+    }
+
+    .row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .row-name {
+      display: block;
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .row-meta {
+      display: block;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--crimson);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .seg-btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      min-height: 32px;
+      border: none;
+      border-right: 1px solid rgba(139, 30, 36, 0.25);
+      background: var(--ivory);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .seg-btn:last-child {
+      border-right: none;
+    }
+
+    .seg-btn.active {
+      background: var(--crimson);
+      color: var(--ivory);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-intact { background: #DCEAD5; color: #2D5224; border: 1px solid #88B07B; }
+    .badge-worn { background: #F5E6C4; color: #7C520D; border: 1px solid #C9972C; }
+    .badge-washed { background: #F2D4D4; color: #8B1E24; border: 1px solid #B64B51; }
+    .badge-winter { background: #D7E7F2; color: #1F4766; border: 1px solid #6B9ABB; }
+
+    .ledger-footer {
+      padding: 9px 12px;
+      background: var(--parchment-dark);
+      border-top: 1.5px solid var(--crimson);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .forecast-strip {
+      font-size: 12.5px;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    /* Fullscreen Modal Backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(28, 17, 12, 0.64);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      max-height: 86dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      background: linear-gradient(180deg, var(--crimson) 0%, var(--crimson-dark) 100%);
+      color: var(--ivory);
+      border-bottom: 2px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+      font-size: 15px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-body p {
+      margin: 0;
+    }
+
+    .real-world-box {
+      background: rgba(201, 151, 44, 0.16);
+      border-left: 4px solid var(--gold);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+
+    .real-world-box strong {
+      color: var(--crimson-dark);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .modal-footer {
+      padding: 10px 16px;
+      background: var(--parchment-dark);
+      border-top: 1px solid rgba(139, 30, 36, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(43, 29, 22, 0.42) 0%, rgba(28, 17, 12, 0.78) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+      pointer-events: auto;
+    }
+
+    .title-card {
+      width: min(540px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 24px 24px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-seal {
+      width: 78px;
+      height: 78px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 10px rgba(43, 29, 22, 0.35));
+    }
+
+    .title-kicker {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--crimson);
+    }
+
+    .title-card h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.08;
+      color: var(--ink);
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      max-width: 440px;
+    }
+
+    .title-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 6px;
+    }
+
+    .title-actions .btn {
+      min-height: 46px;
+      padding: 10px 20px;
+      font-size: 16px;
+    }
+
+    /* Interactive Tutorial Card */
+    #tutorial-card {
+      position: fixed;
+      top: 72px;
+      left: 16px;
+      width: min(370px, 92vw);
+      max-height: calc(100dvh - 88px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 35;
+      pointer-events: auto;
+    }
+
+    .tutorial-step-badge {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold-light);
+    }
+
+    /* Glossary grid */
+    .glossary-item {
+      background: rgba(255, 253, 247, 0.8);
+      border: 1px solid rgba(139, 30, 36, 0.25);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .glossary-term {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--crimson);
+      margin-bottom: 3px;
+    }
+
+    .glossary-link {
+      font-size: 13px;
+      color: var(--lapis);
+      margin-top: 4px;
+      font-weight: 700;
+    }
+
+    /* Compact landscape phone adjustments */
+    @media (max-height: 480px) {
+      #map-hint-bar {
+        display: none;
+      }
+      #tutorial-card {
+        top: 60px;
+        left: 10px;
+        width: min(340px, 46vw);
+        max-height: calc(100dvh - 70px);
+      }
+      #tutorial-card .modal-header {
+        padding: 8px 12px;
+      }
+      #tutorial-card .modal-body {
+        padding: 8px 12px;
+        font-size: 13px;
+        gap: 8px;
+      }
+      #tutorial-card .modal-footer {
+        padding: 6px 12px;
+      }
+      #ledger-panel {
+        width: min(410px, 50vw);
+        max-height: calc(100dvh - 68px);
+      }
+    }
+
+    /* Responsive mobile portrait adjustments */
+    @media (max-width: 720px) {
+      #ui-root {
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          max(8px, env(safe-area-inset-bottom))
+          max(8px, env(safe-area-inset-left));
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        font-size: 13px;
+      }
+      .hud-val {
+        font-size: 14px;
+      }
+      #map-hint-bar {
+        display: none;
+      }
+      #ledger-panel {
+        width: 100%;
+        max-height: 46dvh;
+      }
+      .btn {
+        min-height: 44px;
+      }
+      .seg-btn {
+        min-height: 36px;
+        padding: 4px 8px;
+      }
+      #tutorial-card {
+        top: auto;
+        bottom: 64px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-height: calc(100dvh - 140px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD Bar -->
+    <div id="top-hud" class="hidden">
+      <div class="hud-group interactive">
+        <div id="hud-season" class="hud-pill season-pill">Spring · Year 1380</div>
+        <div class="hud-pill" title="Silver Akçe in the Provincial Treasury">
+          <div>
+            <span class="hud-label">Treasury</span>
+            <span id="hud-treasury" class="hud-val">140 Akçe</span>
+          </div>
+        </div>
+        <div class="hud-pill" title="Stored grain bushels for Peasants and Sipahi">
+          <div>
+            <span class="hud-label">Granary</span>
+            <span id="hud-granary" class="hud-val">180 bu</span>
+          </div>
+        </div>
+        <div class="hud-pill" title="Village morale (collapse below 15%)">
+          <div>
+            <span class="hud-label">Peasant Morale</span>
+            <span id="hud-morale" class="hud-val">76%</span>
+          </div>
+        </div>
+        <div class="hud-pill" title="Gazi frontier defense (collapse below 15%)">
+          <div>
+            <span class="hud-label">Frontier</span>
+            <span id="hud-security" class="hud-val">78%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group interactive">
+        <button id="btn-glossary" class="btn btn-sm" type="button">Field Guide</button>
+        <button id="btn-mute" class="btn btn-sm" type="button" aria-label="Toggle Sound">Sound: On</button>
+      </div>
+    </div>
+
+    <!-- Seasonal Chronicle Summary Banner -->
+    <div id="chronicle-banner" class="parchment-panel interactive hidden">
+      <div id="chronicle-text"></div>
+      <button id="btn-dismiss-chronicle" class="btn btn-sm" type="button">Close</button>
+    </div>
+
+    <!-- Bottom Map Hint & Register Ledger -->
+    <div id="bottom-area" class="hidden">
+      <div id="map-hint-bar" class="interactive">
+        Tap any village, bridge, or frontier fort on the map to inspect its ledger entry.
+      </div>
+
+      <div id="ledger-panel" class="parchment-panel interactive">
+        <div class="ledger-header">
+          <div class="ledger-title">
+            <span>Imperial Register Ledger</span>
+          </div>
+          <button id="btn-toggle-ledger" class="btn btn-sm" type="button">Hide</button>
+        </div>
+        <div class="ledger-tabs">
+          <button class="ledger-tab active" data-tab="taxes" type="button">Taxes</button>
+          <button class="ledger-tab" data-tab="roads" type="button">Roads</button>
+          <button class="ledger-tab" data-tab="garrisons" type="button">Garrisons</button>
+          <button class="ledger-tab" data-tab="granary" type="button">Granary</button>
+        </div>
+        <div id="ledger-body" class="ledger-body"></div>
+        <div class="ledger-footer">
+          <div id="ledger-forecast" class="forecast-strip"></div>
+          <button id="btn-advance-season" class="btn btn-primary" type="button">Seal &amp; Next Season</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Tutorial Overlay -->
+  <div id="tutorial-card" class="parchment-panel hidden">
+    <div class="modal-header">
+      <div>
+        <div id="tutorial-step-label" class="tutorial-step-badge">Step 1 of 5</div>
+        <h2 id="tutorial-title" style="font-size:17px;">Welcome, Beylerbey</h2>
+      </div>
+      <button id="btn-tutorial-skip" class="btn btn-sm" type="button">Skip</button>
+    </div>
+    <div class="modal-body" style="padding:12px 14px; font-size:14px;">
+      <p id="tutorial-body"></p>
+      <div id="tutorial-realworld" class="real-world-box"></div>
+    </div>
+    <div class="modal-footer" style="padding:8px 14px;">
+      <button id="btn-tutorial-prev" class="btn btn-sm" type="button">Back</button>
+      <button id="btn-tutorial-next" class="btn btn-primary btn-sm" type="button">Next Step</button>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card parchment-panel">
+      <img class="title-seal" src="assets/sprites/beylerbey_seal.png" alt="Imperial Seal">
+      <div class="title-kicker">Year 1380 · Bithynia &amp; Rumelia</div>
+      <h1>Ledgers of Rumelia</h1>
+      <p class="title-sub">
+        Serve as the Rumelian Beylerbey Administrator. Balance village timar taxes, dispatch bridge-building guilds, rotate frontier sipahi garrisons, and guide your province through harsh winter blizzards.
+      </p>
+      <div class="title-actions">
+        <button id="btn-start-game" class="btn btn-primary" type="button">Begin Administration</button>
+        <button id="btn-continue-game" class="btn btn-gold hidden" type="button">Continue Ledger</button>
+        <button id="btn-title-glossary" class="btn" type="button">Field Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Concept Pop-up Modal -->
+  <div id="concept-modal" class="modal-backdrop hidden">
+    <div class="modal-card parchment-panel">
+      <div class="modal-header">
+        <h2 id="concept-title">Provincial Decree</h2>
+      </div>
+      <div class="modal-body">
+        <p id="concept-body"></p>
+        <div id="concept-realworld" class="real-world-box"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-concept-ok" class="btn btn-primary" type="button">Understood</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary / Field Guide Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="modal-card parchment-panel">
+      <div class="modal-header">
+        <h2>Beylerbey's Field Guide &amp; Glossary</h2>
+        <button id="btn-close-glossary" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <div id="glossary-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-close-glossary-bottom" class="btn btn-primary" type="button">Return to Map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Collapse End Modal -->
+  <div id="end-modal" class="modal-backdrop hidden">
+    <div class="modal-card parchment-panel" style="text-align:center;">
+      <div class="modal-header" style="justify-content:center;">
+        <h2 id="end-title">Imperial Decree</h2>
+      </div>
+      <div class="modal-body" style="align-items:center;">
+        <img class="title-seal" src="assets/sprites/beylerbey_seal.png" alt="Imperial Seal">
+        <p id="end-summary"></p>
+        <div id="end-stats" class="real-world-box" style="width:100%; text-align:left;"></div>
+      </div>
+      <div class="modal-footer" style="justify-content:center;">
+        <button id="btn-end-endless" class="btn btn-gold hidden" type="button">Continue Endless Mode</button>
+        <button id="btn-end-restart" class="btn btn-primary" type="button">New Administration</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

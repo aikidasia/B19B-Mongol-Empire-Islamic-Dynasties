@@ -1,0 +1,1017 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Grunwald Signal Command — 1410</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f5ebd6;
+      --parchment-dark: #e4d2ae;
+      --ink: #1e1a16;
+      --ink-muted: #4e4439;
+      --slate: #1c2220;
+      --slate-panel: rgba(24, 30, 27, 0.90);
+      --crimson: #9e2128;
+      --crimson-bright: #c9333c;
+      --gold: #d4a340;
+      --gold-bright: #f2c864;
+      --forest: #2e4d34;
+      --cobalt: #28568f;
+      --marsh: #4a6b5e;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b241c;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--parchment);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay container: clicks pass through to canvas except on interactive panels */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= TOP STACK & HUD BAR ================= */
+    #top-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      gap: 6px;
+    }
+
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--slate-panel);
+      border: 1.5px solid rgba(212, 163, 64, 0.55);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #c8bfa8;
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .hud-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--parchment);
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .hud-value.gold {
+      color: var(--gold-bright);
+    }
+
+    .phase-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 165px;
+    }
+
+    .phase-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .phase-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      white-space: nowrap;
+    }
+
+    .phase-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .phase-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #d4a340, #f5d67b);
+      border-radius: 99px;
+      transition: width 0.2s linear;
+    }
+
+    .hud-btn {
+      min-height: 38px;
+      min-width: 38px;
+      padding: 6px 12px;
+      background: var(--slate-panel);
+      border: 1.5px solid rgba(212, 163, 64, 0.65);
+      border-radius: 8px;
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(44, 54, 48, 0.96);
+      border-color: var(--gold-bright);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ================= TACTICAL ALERT / TUTORIAL BANNER ================= */
+    #alert-banner {
+      align-self: center;
+      margin-top: 6px;
+      max-width: min(680px, 94vw);
+      background: linear-gradient(180deg, rgba(35, 28, 20, 0.94), rgba(22, 18, 14, 0.94));
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 8px 16px;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    #alert-banner.urgent {
+      border-color: #f05a5a;
+      background: linear-gradient(180deg, rgba(72, 20, 24, 0.95), rgba(38, 12, 15, 0.95));
+    }
+
+    #alert-banner.window-gold {
+      border-color: #ffd76a;
+      box-shadow: 0 0 18px rgba(242, 200, 100, 0.45), 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .alert-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: var(--gold);
+      color: var(--ink);
+    }
+
+    #alert-banner.urgent .alert-badge {
+      background: #f05a5a;
+      color: #fff;
+    }
+
+    .alert-text {
+      font-size: 14px;
+      line-height: 1.3;
+      color: var(--parchment);
+      font-weight: 700;
+    }
+
+    .alert-skip-btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px solid rgba(245, 235, 214, 0.4);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--parchment);
+      cursor: pointer;
+    }
+
+    /* ================= BOTTOM TACTICAL COMMAND BAR ================= */
+    #bottom-hud {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .command-dock {
+      background: var(--slate-panel);
+      border: 2px solid rgba(212, 163, 64, 0.65);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 100%;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(6px);
+    }
+
+    .selected-banner-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 168px;
+      max-width: 210px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(212, 163, 64, 0.3);
+    }
+
+    .sel-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      line-height: 1.15;
+    }
+
+    .sel-meta {
+      font-size: 12px;
+      color: #d3cbb8;
+      margin-top: 2px;
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .order-buttons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .order-btn {
+      min-width: 82px;
+      min-height: 46px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(245, 235, 214, 0.35);
+      background: rgba(38, 46, 42, 0.92);
+      color: var(--parchment);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .order-btn:hover:not(:disabled) {
+      border-color: var(--gold-bright);
+      background: rgba(58, 70, 62, 0.98);
+      transform: translateY(-1px);
+    }
+
+    .order-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .order-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .order-btn.recommended {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 12px rgba(242, 200, 100, 0.55);
+      background: rgba(88, 66, 26, 0.95);
+    }
+
+    .order-btn.active-order {
+      border-color: #7ee081;
+      background: rgba(35, 76, 48, 0.95);
+    }
+
+    .order-btn-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .order-btn-sub {
+      font-size: 10px;
+      color: #cfc6b4;
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .dash-btn {
+      min-width: 118px;
+      min-height: 46px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 2px solid var(--gold);
+      background: linear-gradient(180deg, #9e2128, #6e151a);
+      color: #fff8e7;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      box-shadow: 0 3px 12px rgba(158, 33, 40, 0.5);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .dash-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .dash-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .dash-btn:disabled {
+      opacity: 0.45;
+      filter: grayscale(0.4);
+      cursor: not-allowed;
+    }
+
+    .dash-meter {
+      width: 100%;
+      height: 5px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .dash-meter-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--gold-bright);
+      transition: width 0.12s linear;
+    }
+
+    /* ================= FULLSCREEN OVERLAYS (TITLE / BRIEFING / AAR / GLOSSARY) ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(14, 18, 15, 0.64);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    /* Title screen sits lightly over the live Grunwald map */
+    #title-overlay {
+      background: radial-gradient(circle at center, rgba(16, 22, 17, 0.36) 0%, rgba(12, 16, 13, 0.72) 100%);
+      backdrop-filter: blur(1.5px);
+    }
+
+    .parchment-card {
+      width: min(560px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #f7efdc 0%, #ead8b5 100%);
+      color: var(--ink);
+      border: 3px solid #6b4e24;
+      border-radius: 14px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), inset 0 0 0 2px rgba(212, 163, 64, 0.45);
+      position: relative;
+    }
+
+    .title-card {
+      text-align: center;
+      width: min(540px, 94vw);
+      background: linear-gradient(180deg, rgba(28, 33, 29, 0.92), rgba(18, 22, 19, 0.94));
+      color: var(--parchment);
+      border: 2.5px solid var(--gold);
+    }
+
+    .crest-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+
+    .crest-row img {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+    }
+
+    .eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      margin-bottom: 4px;
+    }
+
+    .parchment-card:not(.title-card) .eyebrow {
+      color: var(--crimson);
+    }
+
+    h1.game-title {
+      margin: 0 0 6px;
+      font-size: clamp(26px, 5vw, 40px);
+      line-height: 1.08;
+      color: #fff6e0;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .subtitle {
+      margin: 0 0 16px;
+      font-size: 15px;
+      line-height: 1.4;
+      color: #ded4be;
+    }
+
+    .title-highlights {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 0 0 18px;
+      text-align: left;
+    }
+
+    .highlight-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(212, 163, 64, 0.35);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .highlight-chip strong {
+      display: block;
+      font-size: 13px;
+      color: var(--gold-bright);
+      margin-bottom: 2px;
+    }
+
+    .highlight-chip span {
+      font-size: 12px;
+      color: #d2c8b4;
+      line-height: 1.25;
+      display: block;
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      min-height: 48px;
+      padding: 10px 26px;
+      border-radius: 10px;
+      border: 2px solid var(--gold-bright);
+      background: linear-gradient(180deg, #b82931, #841920);
+      color: #fffaf0;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      min-height: 44px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(212, 163, 64, 0.65);
+      background: rgba(40, 48, 43, 0.85);
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .parchment-card:not(.title-card) .secondary-btn {
+      background: rgba(107, 78, 36, 0.12);
+      color: var(--ink);
+      border-color: #7c5c2e;
+    }
+
+    /* Briefing / Educational Modal */
+    .briefing-title {
+      margin: 0 0 8px;
+      font-size: clamp(21px, 3.6vw, 27px);
+      color: var(--ink);
+      line-height: 1.15;
+    }
+
+    .briefing-body {
+      margin: 0 0 12px;
+      font-size: 16px;
+      line-height: 1.48;
+      color: #2b241d;
+    }
+
+    .briefing-box {
+      background: rgba(255, 252, 244, 0.72);
+      border-left: 4px solid var(--crimson);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .briefing-box.real-world {
+      border-left-color: var(--forest);
+      background: rgba(46, 77, 52, 0.10);
+    }
+
+    .briefing-box-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+      color: var(--crimson);
+      margin-bottom: 3px;
+    }
+
+    .briefing-box.real-world .briefing-box-label {
+      color: var(--forest);
+    }
+
+    .briefing-box p {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.4;
+      color: #241e18;
+    }
+
+    /* After-Action Report Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-card {
+      background: rgba(255, 250, 240, 0.72);
+      border: 1.5px solid rgba(107, 78, 36, 0.35);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .stat-card .stat-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--crimson);
+    }
+
+    .stat-card .stat-lbl {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    /* Glossary List */
+    .glossary-item {
+      border-bottom: 1px solid rgba(107, 78, 36, 0.25);
+      padding: 10px 0;
+    }
+    .glossary-item:last-child {
+      border-bottom: none;
+    }
+    .glossary-term {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--crimson);
+      margin-bottom: 3px;
+    }
+    .glossary-def {
+      font-size: 14px;
+      line-height: 1.4;
+      color: #2a241d;
+    }
+    .glossary-rw {
+      font-size: 13px;
+      color: var(--forest);
+      margin-top: 3px;
+      font-weight: 700;
+    }
+
+    /* ================= MOBILE / NARROW RESPONSIVE ================= */
+    @media (max-width: 720px) {
+      #ui-layer {
+        padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+      }
+      /* Keep top-left clear of host Play button on phones */
+      #top-hud {
+        padding-left: 44px;
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        gap: 5px;
+      }
+      .phase-bar-wrap {
+        min-width: 120px;
+      }
+      .phase-name {
+        font-size: 12px;
+      }
+      .hud-value {
+        font-size: 13px;
+      }
+      .hud-btn {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 4px 10px;
+        font-size: 13px;
+      }
+      .command-dock {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .selected-banner-info {
+        min-width: 100%;
+        max-width: 100%;
+        border-right: none;
+        border-bottom: 1px solid rgba(212, 163, 64, 0.3);
+        padding: 0 0 4px 0;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .order-btn {
+        min-width: 68px;
+        min-height: 44px;
+        padding: 4px 7px;
+      }
+      .order-btn-title {
+        font-size: 12px;
+      }
+      .dash-btn {
+        min-width: 102px;
+        min-height: 44px;
+      }
+      .title-highlights {
+        grid-template-columns: 1fr;
+      }
+      .parchment-card {
+        padding: 16px 16px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #top-hud {
+        padding-left: 48px;
+      }
+      .hud-pill {
+        padding: 3px 8px;
+      }
+      #alert-banner {
+        padding: 4px 12px;
+        margin-top: 3px;
+      }
+      .alert-text {
+        font-size: 12.5px;
+      }
+      .command-dock {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .selected-banner-info {
+        min-width: 138px;
+        max-width: 160px;
+        padding-right: 6px;
+      }
+      .sel-name {
+        font-size: 13px;
+      }
+      .order-btn, .dash-btn {
+        min-height: 44px;
+        padding: 4px 8px;
+      }
+      .parchment-card.title-card {
+        padding: 12px 18px;
+      }
+      .title-card .crest-row {
+        margin-bottom: 4px;
+        gap: 10px;
+      }
+      .title-card .crest-row img {
+        width: 34px;
+        height: 34px;
+      }
+      .title-card h1.game-title {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .title-card .subtitle {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-card .title-highlights {
+        display: none;
+      }
+      .title-card .primary-btn {
+        min-height: 44px;
+        padding: 8px 22px;
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <div id="top-stack">
+      <!-- Top HUD -->
+      <header id="top-hud" class="hidden">
+        <div class="hud-group interactive">
+          <div class="hud-pill">
+            <div class="phase-bar-wrap">
+              <div class="phase-title-row">
+                <span id="hud-phase-name" class="phase-name">Phase 1: Dawn Contact</span>
+                <span id="hud-phase-timer" class="hud-label">0:45</span>
+              </div>
+              <div class="phase-track">
+                <div id="hud-phase-fill" class="phase-fill"></div>
+              </div>
+            </div>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Couriers</span>
+            <span id="hud-couriers" class="hud-value gold">3/3</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">Score</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+        </div>
+        <div class="hud-group interactive">
+          <button id="btn-glossary" class="hud-btn" type="button" title="Field Manual">Manual</button>
+          <button id="btn-mute" class="hud-btn" type="button" title="Toggle Audio">Sound</button>
+        </div>
+      </header>
+
+      <!-- Tactical Alert / Tutorial Prompt -->
+      <div id="alert-banner" class="hidden interactive">
+        <span id="alert-badge" class="alert-badge">TUTORIAL</span>
+        <span id="alert-text" class="alert-text">Select any Allied Banner to inspect its signal status.</span>
+        <button id="btn-skip-tutorial" class="alert-skip-btn hidden" type="button">Skip Guide</button>
+      </div>
+    </div>
+
+    <!-- Bottom Tactical Command Dock -->
+    <footer id="bottom-hud" class="hidden">
+      <div class="command-dock interactive">
+        <div class="selected-banner-info">
+          <div id="sel-banner-name" class="sel-name">Select a Banner</div>
+          <div id="sel-banner-meta" class="sel-meta">Tap any allied block</div>
+        </div>
+
+        <div class="order-buttons">
+          <button class="order-btn" data-order="ADVANCE" type="button">
+            <span class="order-btn-title">ADVANCE</span>
+            <span class="order-btn-sub">Push Line</span>
+          </button>
+          <button class="order-btn" data-order="HOLD" type="button">
+            <span class="order-btn-title">HOLD</span>
+            <span class="order-btn-sub">Defend</span>
+          </button>
+          <button class="order-btn" data-order="FEINT" type="button">
+            <span class="order-btn-title">FEINT</span>
+            <span class="order-btn-sub">Lure Foe</span>
+          </button>
+          <button class="order-btn" data-order="RALLY" type="button">
+            <span class="order-btn-title">RALLY</span>
+            <span class="order-btn-sub">Regroup</span>
+          </button>
+        </div>
+
+        <button id="btn-speed-dash" class="dash-btn" type="button">
+          <span class="order-btn-title">SPEED DASH</span>
+          <span id="dash-sub-label" class="order-btn-sub">Full Gallop</span>
+          <div class="dash-meter">
+            <div id="dash-meter-fill" class="dash-meter-fill"></div>
+          </div>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="modal-backdrop">
+    <div class="parchment-card title-card">
+      <div class="crest-row">
+        <img src="assets/sprites/emblem_polish.png" alt="Polish Crown">
+        <img src="assets/sprites/emblem_allied.png" alt="Allied Coalition">
+        <img src="assets/sprites/emblem_lithuanian.png" alt="Lithuanian Grand Duchy">
+      </div>
+      <div class="eyebrow">July 15, 1410 • Historical Signal Command</div>
+      <h1 class="game-title">Grunwald Signal Command</h1>
+      <p class="subtitle">
+        Act as the Allied Crown Signal Officer. Dispatch mounted couriers across fields and marshy flanks to keep Polish, Lithuanian, and Allied banners coordinated through shifting morning fog.
+      </p>
+      <div class="title-highlights">
+        <div class="highlight-chip">
+          <strong>Courier Logistics</strong>
+          <span>Balance limited horses across fast fields and slow marshes.</span>
+        </div>
+        <div class="highlight-chip">
+          <strong>Tactical Timing</strong>
+          <span>Hit Flank-Feint Recovery and Reserve Commitment windows.</span>
+        </div>
+        <div class="highlight-chip">
+          <strong>Guided Learning</strong>
+          <span>Step-by-step briefings connect history to real-world systems.</span>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start-battle" class="primary-btn" type="button">Begin Command</button>
+      </div>
+      <div id="title-best-score" class="hud-label" style="margin-top: 12px;"></div>
+    </div>
+  </div>
+
+  <!-- Educational Field Briefing Modal -->
+  <div id="briefing-overlay" class="modal-backdrop hidden">
+    <div class="parchment-card">
+      <div id="briefing-eyebrow" class="eyebrow">Field Signal Briefing</div>
+      <h2 id="briefing-title" class="briefing-title">Concept Title</h2>
+      <p id="briefing-body" class="briefing-body"></p>
+      <div class="briefing-box">
+        <div class="briefing-box-label">In-Game Action Tip</div>
+        <p id="briefing-tip"></p>
+      </div>
+      <div class="briefing-box real-world">
+        <div class="briefing-box-label">Real-World Connection</div>
+        <p id="briefing-realworld"></p>
+      </div>
+      <div class="cta-row" style="margin-top: 14px;">
+        <button id="btn-briefing-continue" class="primary-btn" type="button">Understood — Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Field Manual Glossary Modal -->
+  <div id="glossary-overlay" class="modal-backdrop hidden">
+    <div class="parchment-card">
+      <div class="eyebrow">Officer's Field Manual</div>
+      <h2 class="briefing-title">Signal &amp; Strategy Glossary</h2>
+      <div id="glossary-list"></div>
+      <div class="cta-row" style="margin-top: 16px;">
+        <button id="btn-glossary-close" class="primary-btn" type="button">Return to Map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat After-Action Report -->
+  <div id="gameover-overlay" class="modal-backdrop hidden">
+    <div class="parchment-card">
+      <div id="aar-eyebrow" class="eyebrow">After-Action Report • 1410</div>
+      <h2 id="aar-title" class="briefing-title">Victory at Grunwald!</h2>
+      <p id="aar-summary" class="briefing-body"></p>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div id="aar-score" class="stat-num">0</div>
+          <div class="stat-lbl">Command Score</div>
+        </div>
+        <div class="stat-card">
+          <div id="aar-grade" class="stat-num">A</div>
+          <div class="stat-lbl">Officer Grade</div>
+        </div>
+        <div class="stat-card">
+          <div id="aar-orders" class="stat-num">0</div>
+          <div class="stat-lbl">Orders Delivered</div>
+        </div>
+        <div class="stat-card">
+          <div id="aar-windows" class="stat-num">0/2</div>
+          <div class="stat-lbl">Tactical Windows</div>
+        </div>
+      </div>
+      <div class="briefing-box real-world">
+        <div class="briefing-box-label">Historical &amp; Real-World Takeaway</div>
+        <p id="aar-takeaway"></p>
+      </div>
+      <div class="cta-row" style="margin-top: 16px;">
+        <button id="btn-play-again" class="primary-btn" type="button">Command Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

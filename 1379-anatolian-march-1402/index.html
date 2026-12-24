@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Anatolian March 1402 — Operational Geography Simulation</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f5ead4;
+      --parchment-deep: #e7d4b1;
+      --parchment-dark: #2c1e14;
+      --ink: #2a1c12;
+      --ink-muted: #5a4231;
+      --ochre: #c88635;
+      --terracotta: #b84b2a;
+      --terracotta-dark: #8c3419;
+      --turquoise: #1d8a8a;
+      --turquoise-bright: #2fb7b2;
+      --turquoise-bg: #d9f1ef;
+      --gold: #d9a03b;
+      --emerald: #3a8b5c;
+      --border-brass: #9f7539;
+      --panel-bg: rgba(34, 23, 15, 0.90);
+      --panel-card: rgba(246, 235, 213, 0.96);
+      --shadow-soft: 0 6px 20px rgba(24, 14, 7, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #23180f;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--parchment);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= TITLE OVERLAY ================= */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(38, 24, 14, 0.45) 0%, rgba(22, 13, 7, 0.82) 100%);
+      pointer-events: auto;
+      transition: opacity 0.3s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-card {
+      width: min(640px, 94vw);
+      background: linear-gradient(165deg, rgba(248, 238, 218, 0.96) 0%, rgba(232, 211, 174, 0.96) 100%);
+      color: var(--ink);
+      border: 3px solid var(--border-brass);
+      border-radius: 14px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(255, 249, 236, 0.55);
+      padding: 24px 28px;
+      text-align: center;
+      position: relative;
+    }
+
+    .title-kicker {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--turquoise);
+      background: rgba(29, 138, 138, 0.12);
+      border: 1px solid rgba(29, 138, 138, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .title-card h1 {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.08;
+      margin: 0 0 8px;
+      color: #2b180b;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .title-subtitle {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(15px, 2.2vw, 18px);
+      color: var(--ink-muted);
+      margin: 0 auto 16px;
+      max-width: 520px;
+      line-height: 1.4;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0 0 20px;
+      text-align: left;
+    }
+
+    .pillar-box {
+      background: rgba(255, 251, 242, 0.72);
+      border: 1px solid rgba(159, 117, 57, 0.4);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .pillar-box strong {
+      display: block;
+      font-size: 13px;
+      color: var(--terracotta-dark);
+      margin-bottom: 3px;
+    }
+
+    .pillar-box span {
+      display: block;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--ink-muted);
+    }
+
+    .title-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* ================= BUTTONS ================= */
+    .btn {
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 10px 18px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s ease, filter 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #cf5d35 0%, #9f3d1d 100%);
+      color: #fff8eb;
+      border-color: #f0b26d;
+      box-shadow: 0 4px 12px rgba(130, 42, 16, 0.45);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-flank {
+      background: linear-gradient(180deg, #259e9a 0%, #176e6c 100%);
+      color: #f2fffe;
+      border-color: #7ee3de;
+      box-shadow: 0 4px 12px rgba(15, 86, 85, 0.45);
+    }
+
+    .btn-flank:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-secondary {
+      background: rgba(54, 37, 24, 0.92);
+      color: var(--parchment);
+      border-color: var(--border-brass);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(74, 51, 33, 0.96);
+    }
+
+    .btn-secondary.active {
+      background: #1b6d6b;
+      border-color: #7ee3de;
+      color: #ffffff;
+    }
+
+    .btn-parchment {
+      background: var(--parchment);
+      color: var(--ink);
+      border-color: var(--border-brass);
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+
+    /* ================= TOP HUD ================= */
+    #hud-top {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    #hud-top.hidden, #hud-bottom.hidden {
+      display: none;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-panel {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border-brass);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(4px);
+    }
+
+    /* Gauges */
+    .gauges-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gauge-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 112px;
+    }
+
+    .gauge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      letter-spacing: 0.3px;
+      color: #f3e4c7;
+    }
+
+    .gauge-header strong {
+      font-size: 13px;
+    }
+
+    .gauge-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 232, 190, 0.25);
+    }
+
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease, background 0.3s ease;
+    }
+
+    .gauge-water .gauge-fill { background: linear-gradient(90deg, #1b8c8f, #4be0d8); }
+    .gauge-endurance .gauge-fill { background: linear-gradient(90deg, #c97f26, #f5c35b); }
+    .gauge-morale .gauge-fill { background: linear-gradient(90deg, #3c8c58, #78d493); }
+
+    .gauge-item.low-alert .gauge-header {
+      color: #ff9c80;
+    }
+    .gauge-item.low-alert .gauge-fill {
+      background: linear-gradient(90deg, #b8291d, #ff6d4d) !important;
+      animation: pulseBar 0.9s infinite alternate;
+    }
+
+    @keyframes pulseBar {
+      from { opacity: 0.72; }
+      to { opacity: 1; }
+    }
+
+    /* Timeline & Weather Strip */
+    .timeline-panel {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 260px;
+      justify-content: space-between;
+    }
+
+    .timeline-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      white-space: nowrap;
+    }
+
+    .timeline-day {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 15px;
+      color: #fce9c4;
+    }
+
+    .timeline-week {
+      font-size: 11px;
+      color: #d4bc96;
+    }
+
+    .timeline-steps {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      max-width: 340px;
+      overflow-x: auto;
+      padding: 2px 0;
+    }
+
+    .step-pill {
+      min-width: 30px;
+      height: 26px;
+      border-radius: 6px;
+      border: 1px solid rgba(217, 160, 59, 0.45);
+      background: rgba(255, 240, 210, 0.08);
+      color: #d8c09c;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .step-pill.past {
+      background: rgba(200, 134, 53, 0.32);
+      color: #fff1d6;
+    }
+
+    .step-pill.current {
+      background: var(--gold);
+      color: #241509;
+      border-color: #fff0c4;
+    }
+
+    .step-pill.selected-log {
+      outline: 2px solid #7ee3de;
+    }
+
+    .weather-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 232, 190, 0.35);
+      background: rgba(217, 160, 59, 0.22);
+      color: #ffe8b8;
+    }
+
+    .weather-badge.storm {
+      background: rgba(184, 75, 42, 0.85);
+      border-color: #ffb085;
+      color: #fff6ed;
+      animation: pulseBar 0.8s infinite alternate;
+    }
+
+    .weather-badge.forecast {
+      background: rgba(196, 122, 34, 0.55);
+      border-color: #ffd080;
+    }
+
+    .hud-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Timeline Log Toast (when scrubbing past weeks) */
+    #timeline-log-banner {
+      align-self: center;
+      background: rgba(34, 23, 15, 0.94);
+      border: 1.5px solid #7ee3de;
+      color: #f5ead4;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: min(680px, 94vw);
+      box-shadow: var(--shadow-soft);
+    }
+
+    #timeline-log-banner.hidden {
+      display: none;
+    }
+
+    /* ================= BOTTOM ACTION DOCK ================= */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .dock-card {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border-brass);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex: 1;
+      min-width: 280px;
+      flex-wrap: wrap;
+    }
+
+    .dock-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .dock-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 17px;
+      color: #ffefd0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dock-desc {
+      font-size: 13px;
+      color: #dfd0b4;
+      line-height: 1.35;
+    }
+
+    .cost-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 3px;
+    }
+
+    .chip {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #f5ead4;
+      border: 1px solid rgba(255, 232, 190, 0.25);
+    }
+
+    .chip.good {
+      background: rgba(29, 138, 138, 0.28);
+      border-color: #5fd6cf;
+      color: #d6fffc;
+    }
+
+    .chip.warn {
+      background: rgba(184, 75, 42, 0.35);
+      border-color: #ff9a76;
+      color: #ffe3d6;
+    }
+
+    .dock-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rival-pill {
+      background: rgba(45, 21, 16, 0.92);
+      border: 1.5px solid #c9583c;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #f8d8cc;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 165px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .rival-pill strong {
+      color: #ff9f84;
+      font-size: 13px;
+    }
+
+    /* ================= ADVISOR & MODAL DIALOGS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(20, 12, 6, 0.68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .advisor-card {
+      width: min(600px, 94vw);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--panel-card);
+      color: var(--ink);
+      border: 3px solid var(--border-brass);
+      border-radius: 14px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .advisor-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .advisor-avatar {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2.5px solid var(--border-brass);
+      background: #e5d1ac;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .advisor-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .advisor-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--turquoise);
+      font-weight: 700;
+    }
+
+    .advisor-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(19px, 3vw, 24px);
+      margin: 0;
+      color: #2b180b;
+    }
+
+    .advisor-body {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      line-height: 1.5;
+      color: #342216;
+    }
+
+    .advisor-body p {
+      margin: 0 0 10px;
+    }
+
+    .vocab-term-btn {
+      display: inline;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #136867;
+      background: rgba(29, 138, 138, 0.14);
+      border: 1px dashed #1d8a8a;
+      border-radius: 5px;
+      padding: 1px 6px;
+      cursor: pointer;
+    }
+
+    .vocab-term-btn:hover {
+      background: rgba(29, 138, 138, 0.28);
+    }
+
+    .inline-def-box {
+      background: #e2f3f1;
+      border-left: 4px solid var(--turquoise);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: #1b3838;
+      line-height: 1.45;
+    }
+
+    .inline-def-box.hidden {
+      display: none;
+    }
+
+    .realworld-box {
+      background: rgba(200, 134, 53, 0.15);
+      border-left: 4px solid var(--ochre);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      color: #3c2614;
+      line-height: 1.42;
+    }
+
+    .advisor-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-top: 1px solid rgba(159, 117, 57, 0.35);
+      padding-top: 12px;
+    }
+
+    .step-dots {
+      font-size: 13px;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    /* ================= GLOSSARY MODAL ================= */
+    .glossary-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      max-height: 55dvh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .glossary-item {
+      background: rgba(255, 251, 242, 0.82);
+      border: 1px solid rgba(159, 117, 57, 0.45);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .glossary-item h4 {
+      margin: 0 0 4px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 17px;
+      color: #146a69;
+    }
+
+    .glossary-item p {
+      margin: 0 0 5px;
+      font-size: 14px;
+      line-height: 1.4;
+      color: #312014;
+    }
+
+    .glossary-item .rw-line {
+      font-size: 12.5px;
+      color: #6b4827;
+      font-style: italic;
+    }
+
+    /* ================= DEBRIEF OVERLAY ================= */
+    .debrief-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-card {
+      background: rgba(255, 251, 242, 0.85);
+      border: 1px solid rgba(159, 117, 57, 0.45);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .stat-card .stat-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: block;
+    }
+
+    .stat-card .stat-val {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 20px;
+      color: #2b180b;
+    }
+
+    /* ================= RESPONSIVE MOBILE ================= */
+    @media (max-width: 760px) {
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+      .gauge-item {
+        min-width: 88px;
+        flex: 1;
+      }
+      .timeline-panel {
+        min-width: 100%;
+        order: -1;
+      }
+      .rival-pill {
+        display: none;
+      }
+      .dock-card {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+      .dock-actions {
+        width: 100%;
+      }
+      .dock-actions .btn {
+        flex: 1;
+        font-size: 14px;
+        padding: 8px 10px;
+      }
+      .debrief-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">1402 Operational Geography Simulation</div>
+      <h1>Anatolian March 1402</h1>
+      <p class="title-subtitle">
+        Trace how water wells, forced-march endurance, and indirect flanking decided the plateau campaign between Timur and Bayezid leading to Ankara.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar-box">
+          <strong>Direct vs. Flanking</strong>
+          <span>Weigh fast forced marches against longer supply-base captures.</span>
+        </div>
+        <div class="pillar-box">
+          <strong>Water &amp; Endurance</strong>
+          <span>Low water triggers exhaustion slowdowns; springs restore stamina.</span>
+        </div>
+        <div class="pillar-box">
+          <strong>Plateau Hazards</strong>
+          <span>Adapt to sudden dust storms and deny wells to rival forces.</span>
+        </div>
+      </div>
+      <div class="title-actions">
+        <button id="btn-start-game" class="btn btn-primary">Begin Campaign</button>
+        <button id="btn-title-glossary" class="btn btn-parchment">Glossary</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="ui-root">
+    <div id="hud-top" class="hidden">
+      <div class="hud-row">
+        <!-- Gauges -->
+        <div class="hud-panel gauges-strip interactive">
+          <div id="gauge-water" class="gauge-item gauge-water">
+            <div class="gauge-header"><span>Water Supply</span><strong id="val-water">85%</strong></div>
+            <div class="gauge-track"><div id="bar-water" class="gauge-fill" style="width: 85%"></div></div>
+          </div>
+          <div id="gauge-endurance" class="gauge-item gauge-endurance">
+            <div class="gauge-header"><span>Endurance</span><strong id="val-endurance">90%</strong></div>
+            <div class="gauge-track"><div id="bar-endurance" class="gauge-fill" style="width: 90%"></div></div>
+          </div>
+          <div id="gauge-morale" class="gauge-item gauge-morale">
+            <div class="gauge-header"><span>Morale</span><strong id="val-morale">80%</strong></div>
+            <div class="gauge-track"><div id="bar-morale" class="gauge-fill" style="width: 80%"></div></div>
+          </div>
+        </div>
+
+        <!-- Timeline & Weather -->
+        <div class="hud-panel timeline-panel interactive">
+          <div class="timeline-meta">
+            <span id="val-day" class="timeline-day">Day 1 / 42</span>
+            <span id="val-week" class="timeline-week">Week 1 • Phase 1</span>
+          </div>
+          <div id="timeline-steps" class="timeline-steps" aria-label="Campaign timeline phases"></div>
+          <div id="weather-badge" class="weather-badge">Clear Skies</div>
+        </div>
+
+        <!-- Utility Buttons -->
+        <div class="hud-tools interactive">
+          <button id="btn-compare" class="btn btn-secondary btn-sm">Compare Routes</button>
+          <button id="btn-glossary" class="btn btn-secondary btn-sm">Glossary</button>
+          <button id="btn-mute" class="btn btn-secondary btn-sm" aria-label="Toggle Audio">Sound: On</button>
+        </div>
+      </div>
+
+      <!-- Scrubber History Log Banner -->
+      <div id="timeline-log-banner" class="interactive hidden">
+        <span id="timeline-log-text"></span>
+        <button id="btn-close-log" class="btn btn-secondary btn-sm">Back to Live</button>
+      </div>
+    </div>
+
+    <!-- Bottom Action Dock -->
+    <div id="hud-bottom" class="hidden">
+      <div class="dock-card interactive">
+        <div class="dock-info">
+          <div id="dock-title" class="dock-title">Sivas Staging Camp</div>
+          <div id="dock-desc" class="dock-desc">Tap a glowing destination on the Anatolian map to plan your next march.</div>
+          <div id="dock-chips" class="cost-chips"></div>
+        </div>
+        <div id="dock-actions" class="dock-actions"></div>
+      </div>
+
+      <div id="rival-pill" class="rival-pill interactive">
+        <strong>Bayezid's Column</strong>
+        <span id="rival-status">Approaching Ankara • Endurance 95%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Advisor / Contextual Tutorial Modal -->
+  <div id="advisor-modal" class="modal-backdrop hidden">
+    <div class="advisor-card">
+      <div class="advisor-header">
+        <img class="advisor-avatar" src="assets/sprites/advisor_portrait.png" alt="Operational Geography Advisor">
+        <div class="advisor-meta">
+          <span id="advisor-tag" class="advisor-tag">Campaign Briefing</span>
+          <h2 id="advisor-title" class="advisor-title">Welcome, Analyst!</h2>
+        </div>
+      </div>
+      <div id="advisor-body" class="advisor-body"></div>
+      <div id="inline-def-box" class="inline-def-box hidden"></div>
+      <div id="advisor-realworld" class="realworld-box hidden"></div>
+      <div class="advisor-footer">
+        <span id="advisor-step-dots" class="step-dots"></span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-advisor-skip" class="btn btn-parchment btn-sm hidden">Skip Briefing</button>
+          <button id="btn-advisor-next" class="btn btn-primary btn-sm">Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="advisor-card">
+      <div class="advisor-header">
+        <div class="advisor-meta">
+          <span class="advisor-tag">K–12 Operational Geography</span>
+          <h2 class="advisor-title">Accessible Vocabulary &amp; Glossary</h2>
+        </div>
+      </div>
+      <div id="glossary-list" class="glossary-list"></div>
+      <div class="advisor-footer">
+        <span class="step-dots">Plain-language terms for students &amp; families</span>
+        <button id="btn-glossary-close" class="btn btn-primary btn-sm">Close Glossary</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Operational Debrief (Win / Loss) Modal -->
+  <div id="debrief-modal" class="modal-backdrop hidden">
+    <div class="advisor-card">
+      <div class="advisor-header">
+        <img class="advisor-avatar" src="assets/sprites/advisor_portrait.png" alt="Operational Geography Advisor">
+        <div class="advisor-meta">
+          <span id="debrief-tag" class="advisor-tag">Operational Debrief</span>
+          <h2 id="debrief-title" class="advisor-title">Ankara Reached!</h2>
+        </div>
+      </div>
+      <div id="debrief-summary" class="advisor-body"></div>
+      <div id="debrief-stats" class="debrief-grid"></div>
+      <div id="debrief-history" class="realworld-box"></div>
+      <div class="advisor-footer">
+        <button id="btn-debrief-glossary" class="btn btn-parchment btn-sm">Review Glossary</button>
+        <button id="btn-replay" class="btn btn-primary">Replay Campaign</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

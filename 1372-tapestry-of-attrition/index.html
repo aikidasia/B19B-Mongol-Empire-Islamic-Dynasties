@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Tapestry of Attrition — 1372 Logistics Simulation</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'MedievalSharp';
+      src: url('assets/fonts/MedievalSharp.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f3e5c8;
+      --parchment-deep: #e4cfa5;
+      --parchment-dark: #2a2016;
+      --ink: #2c1e12;
+      --ink-muted: #5a422c;
+      --crimson: #8f2424;
+      --crimson-bright: #b6322d;
+      --forest: #2f5b3a;
+      --forest-bright: #3e7a4d;
+      --gold: #c89634;
+      --gold-light: #e7c068;
+      --slate: #39556e;
+      --dusk: #23304d;
+      --shadow: 0 8px 24px rgba(24, 15, 7, 0.45);
+      --font-display: 'MedievalSharp', Georgia, serif;
+      --font-body: 'Spectral', Georgia, serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #221911;
+      color: var(--ink);
+      font-family: var(--font-body);
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Parchment Panel Base */
+    .parchment-panel {
+      background: linear-gradient(180deg, rgba(247, 236, 211, 0.96) 0%, rgba(232, 212, 174, 0.96) 100%);
+      border: 2px solid #7d5c33;
+      box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 246, 224, 0.65);
+      border-radius: 8px;
+      color: var(--ink);
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(28, 19, 11, 0.32) 0%, rgba(20, 13, 7, 0.72) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      width: min(620px, 100%);
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 26px 28px 24px;
+      text-align: center;
+      position: relative;
+      border-width: 3px;
+      border-color: var(--gold);
+      background: linear-gradient(180deg, rgba(248, 238, 214, 0.97) 0%, rgba(231, 210, 170, 0.97) 100%);
+    }
+
+    .title-crest {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--crimson);
+      margin-bottom: 4px;
+    }
+
+    .title-card h1 {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 5vw, 46px);
+      line-height: 1.08;
+      margin: 4px 0 10px;
+      color: #2c180b;
+      text-shadow: 0 1px 0 rgba(255, 244, 214, 0.9);
+    }
+
+    .title-subtitle {
+      font-size: clamp(14px, 2vw, 17px);
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin: 0 auto 16px;
+      max-width: 520px;
+    }
+
+    .title-highlights {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 0 0 18px;
+      text-align: left;
+    }
+
+    .title-pill {
+      background: rgba(125, 92, 51, 0.11);
+      border: 1px solid rgba(125, 92, 51, 0.35);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .title-pill strong {
+      display: block;
+      font-family: var(--font-display);
+      color: var(--crimson);
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+
+    .title-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: var(--font-display);
+      font-size: 16px;
+      letter-spacing: 0.4px;
+      padding: 10px 18px;
+      min-height: 44px;
+      border-radius: 6px;
+      border: 2px solid #5c3f1d;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.12s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #a82c2c 0%, #7d1e1e 100%);
+      color: #fdf3dc;
+      border-color: #d9a94a;
+      box-shadow: 0 3px 10px rgba(72, 16, 16, 0.35);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(180deg, #efe0be 0%, #d8c194 100%);
+      color: var(--ink);
+      border-color: #7d5c33;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      filter: brightness(1.04);
+    }
+
+    .btn-forest {
+      background: linear-gradient(180deg, #3c7349 0%, #274f31 100%);
+      color: #f7f2e4;
+      border-color: #b7c98f;
+    }
+
+    .btn-dusk {
+      background: linear-gradient(180deg, #354a73 0%, #21304f 100%);
+      color: #eef3ff;
+      border-color: #93aed6;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #d7a33e 0%, #a5741d 100%);
+      color: #241405;
+      border-color: #5f3d0b;
+    }
+
+    .btn-sm {
+      font-size: 14px;
+      padding: 6px 12px;
+      min-height: 36px;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+    }
+
+    .campaign-clock {
+      display: flex;
+      flex-direction: column;
+      min-width: 122px;
+    }
+
+    .clock-day {
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--crimson);
+      line-height: 1.05;
+    }
+
+    .clock-season {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .supply-bars {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(96px, 128px));
+      gap: 8px;
+      align-items: center;
+    }
+
+    .supply-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .supply-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .supply-track {
+      height: 10px;
+      border-radius: 5px;
+      background: rgba(44, 30, 18, 0.22);
+      border: 1px solid rgba(44, 30, 18, 0.4);
+      overflow: hidden;
+    }
+
+    .supply-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.25s ease;
+    }
+
+    .fill-fodder { background: linear-gradient(90deg, #9b7722, #d8aa3b); }
+    .fill-provisions { background: linear-gradient(90deg, #4b7838, #78a852); }
+    .fill-firewood { background: linear-gradient(90deg, #9a4722, #d46d34); }
+    .fill-cohesion { background: linear-gradient(90deg, #8c2323, #c93b3b); }
+
+    .supply-item.low .supply-head {
+      color: var(--crimson-bright);
+    }
+
+    .hud-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+    }
+
+    /* Status / Alert Banner (non-overlapping below top bar) */
+    #status-strip {
+      align-self: center;
+      margin-top: 6px;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: min(680px, 96vw);
+      text-align: center;
+    }
+
+    #status-strip.alert-beacon {
+      background: linear-gradient(180deg, #9e2626 0%, #6e1616 100%);
+      color: #fff3d6;
+      border-color: #f0c05a;
+      animation: pulseAlert 1.2s infinite ease-in-out;
+    }
+
+    #status-strip.alert-sprint {
+      background: linear-gradient(180deg, #d7a33e 0%, #a5741d 100%);
+      color: #241405;
+      border-color: #5f3d0b;
+    }
+
+    #status-strip.alert-dusk {
+      background: linear-gradient(180deg, #2d3e61 0%, #1c2842 100%);
+      color: #e9f1ff;
+      border-color: #8ba8d6;
+    }
+
+    @keyframes pulseAlert {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+
+    /* Bottom Dock: Route Preview + Tactical Controls */
+    #bottom-dock {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    #route-card {
+      width: min(360px, 100%);
+      padding: 10px 14px;
+    }
+
+    .route-title {
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--crimson);
+      margin: 0 0 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .route-tag {
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: rgba(125, 92, 51, 0.16);
+      color: var(--ink);
+    }
+
+    .route-tag.danger {
+      background: rgba(160, 38, 38, 0.2);
+      color: #7d1414;
+    }
+
+    .route-tag.valley {
+      background: rgba(200, 150, 52, 0.28);
+      color: #5e3d05;
+    }
+
+    .route-meta {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px 10px;
+      font-size: 13px;
+      margin: 6px 0 8px;
+    }
+
+    .route-desc {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin: 0 0 8px;
+      line-height: 1.3;
+    }
+
+    #tactical-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+
+    .tactical-location {
+      font-size: 13px;
+      line-height: 1.25;
+      padding-right: 6px;
+      border-right: 1px solid rgba(125, 92, 51, 0.35);
+      max-width: 190px;
+    }
+
+    .tactical-location strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--ink);
+    }
+
+    /* Modals: Concept Explanation, Tutorial, Glossary, Debrief */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(20, 13, 7, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(560px, 100%);
+      max-height: 88dvh;
+      overflow-y: auto;
+      padding: 20px 22px;
+      border-width: 3px;
+    }
+
+    .modal-kicker {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--crimson);
+      margin-bottom: 4px;
+    }
+
+    .modal-card h2 {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 3.5vw, 28px);
+      margin: 0 0 10px;
+      color: #2a170a;
+    }
+
+    .modal-body p {
+      font-size: 15px;
+      line-height: 1.5;
+      margin: 0 0 10px;
+    }
+
+    .real-world-box {
+      background: rgba(57, 85, 110, 0.12);
+      border-left: 4px solid var(--slate);
+      padding: 10px 12px;
+      border-radius: 0 6px 6px 0;
+      margin: 12px 0;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .real-world-box strong {
+      display: block;
+      color: var(--slate);
+      font-family: var(--font-display);
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    /* Interactive Tutorial Card (floating non-blocking bottom-center or top-center so map stays visible) */
+    #tutorial-card {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      width: min(520px, calc(100vw - 24px));
+      padding: 14px 18px;
+      border-width: 2px;
+      border-color: var(--gold);
+      pointer-events: auto;
+    }
+
+    .tutorial-steps {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--crimson);
+      margin-bottom: 4px;
+    }
+
+    #tutorial-card h3 {
+      font-family: var(--font-display);
+      font-size: 20px;
+      margin: 0 0 6px;
+    }
+
+    #tutorial-card p {
+      font-size: 14px;
+      line-height: 1.42;
+      margin: 0 0 12px;
+    }
+
+    /* Debrief Grid */
+    .debrief-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .debrief-stat {
+      background: rgba(125, 92, 51, 0.12);
+      border: 1px solid rgba(125, 92, 51, 0.35);
+      border-radius: 6px;
+      padding: 8px 12px;
+    }
+
+    .debrief-stat span {
+      display: block;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .debrief-stat strong {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--ink);
+    }
+
+    .glossary-entry {
+      border-bottom: 1px solid rgba(125, 92, 51, 0.28);
+      padding: 10px 0;
+    }
+
+    .glossary-entry:last-child {
+      border-bottom: none;
+    }
+
+    .glossary-entry h4 {
+      font-family: var(--font-display);
+      font-size: 17px;
+      margin: 0 0 4px;
+      color: var(--crimson);
+    }
+
+    /* Responsive adjustments for narrow editor pane & phones */
+    @media (max-width: 900px) {
+      .supply-bars {
+        grid-template-columns: repeat(2, minmax(90px, 1fr));
+        gap: 5px 10px;
+      }
+      .title-highlights {
+        grid-template-columns: 1fr;
+      }
+      .tactical-location {
+        border-right: none;
+        padding-right: 0;
+        max-width: none;
+      }
+    }
+
+    @media (max-height: 500px) {
+      #title-overlay {
+        padding: 8px 12px;
+      }
+      .title-card {
+        padding: 12px 16px;
+        width: min(680px, 98vw);
+      }
+      .title-card h1 {
+        font-size: 24px;
+        margin: 2px 0 6px;
+      }
+      .title-subtitle {
+        font-size: 13px;
+        line-height: 1.3;
+        margin-bottom: 10px;
+      }
+      .title-highlights {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .title-pill {
+        padding: 5px 8px;
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      .title-pill strong {
+        font-size: 12px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      #ui-layer {
+        padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px;
+      }
+      .hud-cluster {
+        padding: 6px 8px;
+        gap: 6px;
+        width: 100%;
+        justify-content: space-between;
+      }
+      .campaign-clock {
+        min-width: 92px;
+      }
+      .clock-day {
+        font-size: 15px;
+      }
+      .hud-tools {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .btn {
+        font-size: 14px;
+        padding: 8px 12px;
+      }
+      #tutorial-card {
+        bottom: 94px;
+        padding: 12px 14px;
+      }
+      .debrief-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay (over live animated medieval tapestry map) -->
+  <div id="title-overlay">
+    <div class="parchment-panel title-card">
+      <div class="title-crest">Campaign Logistics Simulation · France, 1372</div>
+      <h1>Tapestry of Attrition</h1>
+      <p class="title-subtitle">
+        Step into the boots of a <strong>Campaign Logistics Historian</strong>. Guide a 14th-century supply column across seasonal French roads—balancing long-distance foraging raids against Constable Thibault de Valois's scorched-earth Fabian defense.
+      </p>
+      <div class="title-highlights">
+        <div class="title-pill">
+          <strong>Foraging Radius</strong>
+          Keep draft horses fed across seasonal road grids while avoiding fortified denial zones.
+        </div>
+        <div class="title-pill">
+          <strong>Valley Detours</strong>
+          Divert wagons into unplundered valleys for harvest &amp; a temporary Forage Sprint.
+        </div>
+        <div class="title-pill">
+          <strong>Beacons &amp; Dusk</strong>
+          Halt in tree lines when hilltop smoke warns of patrols—or eat cold rations and slip away at dusk.
+        </div>
+      </div>
+      <div class="title-actions">
+        <button id="btn-start-game" class="btn btn-primary">Begin Campaign</button>
+        <button id="btn-start-quick" class="btn btn-secondary">Skip Tutorial &amp; Play</button>
+      </div>
+      <p id="title-best-record" style="font-size:13px; color:var(--ink-muted); margin:12px 0 0;"></p>
+    </div>
+  </div>
+
+  <!-- In-Game HUD Overlay -->
+  <div id="ui-layer" class="hidden">
+    <div>
+      <div id="top-hud">
+        <div class="parchment-panel hud-cluster interactive">
+          <div class="campaign-clock">
+            <span id="hud-day" class="clock-day">Day 1</span>
+            <span id="hud-season" class="clock-season">Late Summer · Dry</span>
+          </div>
+          <div class="supply-bars">
+            <div class="supply-item" id="bar-wrap-fodder">
+              <div class="supply-head"><span>Fodder</span><span id="val-fodder">85</span></div>
+              <div class="supply-track"><div id="fill-fodder" class="supply-fill fill-fodder" style="width:85%"></div></div>
+            </div>
+            <div class="supply-item" id="bar-wrap-provisions">
+              <div class="supply-head"><span>Provisions</span><span id="val-provisions">85</span></div>
+              <div class="supply-track"><div id="fill-provisions" class="supply-fill fill-provisions" style="width:85%"></div></div>
+            </div>
+            <div class="supply-item" id="bar-wrap-firewood">
+              <div class="supply-head"><span>Firewood</span><span id="val-firewood">70</span></div>
+              <div class="supply-track"><div id="fill-firewood" class="supply-fill fill-firewood" style="width:70%"></div></div>
+            </div>
+            <div class="supply-item" id="bar-wrap-cohesion">
+              <div class="supply-head"><span>Cohesion</span><span id="val-cohesion">90</span></div>
+              <div class="supply-track"><div id="fill-cohesion" class="supply-fill fill-cohesion" style="width:90%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="parchment-panel hud-tools interactive">
+          <button id="btn-pause" class="btn btn-secondary btn-sm" title="Pause or Resume">Pause</button>
+          <button id="btn-glossary" class="btn btn-secondary btn-sm" title="Historical &amp; Logistics Glossary">Glossary</button>
+          <button id="btn-tutorial" class="btn btn-secondary btn-sm" title="Replay Tutorial">Guide</button>
+          <button id="btn-mute" class="btn btn-secondary btn-sm" title="Toggle Sound">Sound: On</button>
+        </div>
+      </div>
+
+      <div id="status-strip" class="parchment-panel interactive hidden">
+        <span id="status-text">Select a connected town or valley on the map to chart your route.</span>
+      </div>
+    </div>
+
+    <div id="bottom-dock">
+      <!-- Route Planning Comparison Card -->
+      <div id="route-card" class="parchment-panel interactive hidden">
+        <div class="route-title">
+          <span id="route-dest-name">Val-d'Or</span>
+          <span id="route-dest-tag" class="route-tag">Valley</span>
+        </div>
+        <p id="route-dest-desc" class="route-desc"></p>
+        <div id="route-meta" class="route-meta"></div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button id="btn-cancel-route" class="btn btn-secondary btn-sm">Cancel</button>
+          <button id="btn-confirm-march" class="btn btn-primary btn-sm">March Column</button>
+        </div>
+      </div>
+
+      <!-- Tactical Column Controls -->
+      <div id="tactical-bar" class="parchment-panel interactive">
+        <div class="tactical-location">
+          <strong id="loc-name">Bourg-d'Ouest</strong>
+          <span id="loc-status">Ready to march · Tap a highlighted node</span>
+        </div>
+        <button id="btn-forage-valley" class="btn btn-gold btn-sm hidden">Harvest Valley</button>
+        <button id="btn-defensive-halt" class="btn btn-forest btn-sm">Defensive Halt</button>
+        <button id="btn-cold-dusk" class="btn btn-dusk btn-sm">Cold Camp &amp; Dusk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Tutorial Wizard Card -->
+  <div id="tutorial-card" class="parchment-panel hidden">
+    <div id="tut-step-label" class="tutorial-steps">Step 1 of 4 · Campaign Briefing</div>
+    <h3 id="tut-title">Welcome, Campaign Quartermaster</h3>
+    <p id="tut-body"></p>
+    <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+      <button id="btn-tut-skip" class="btn btn-secondary btn-sm">Skip Guide</button>
+      <button id="btn-tut-next" class="btn btn-primary btn-sm">Next Step</button>
+    </div>
+  </div>
+
+  <!-- Automatic Concept Explanation Modal -->
+  <div id="concept-modal" class="modal-backdrop hidden">
+    <div class="parchment-panel modal-card">
+      <div class="modal-kicker">Historian's Field Note</div>
+      <h2 id="concept-title">Concept Title</h2>
+      <div class="modal-body">
+        <p id="concept-plain"></p>
+        <p id="concept-history" style="color:var(--ink-muted); font-size:14px;"></p>
+        <div class="real-world-box">
+          <strong>Real-World Logistics Connection</strong>
+          <span id="concept-realworld"></span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-concept-close" class="btn btn-primary">Understood</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop hidden">
+    <div class="parchment-panel modal-card">
+      <div class="modal-kicker">K-12 Campaign Reference</div>
+      <h2>Logistics &amp; Strategy Glossary</h2>
+      <div id="glossary-list" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-glossary-close" class="btn btn-primary">Close Glossary</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Campaign Debrief Modal -->
+  <div id="debrief-modal" class="modal-backdrop hidden">
+    <div class="parchment-panel modal-card">
+      <div id="debrief-kicker" class="modal-kicker">Campaign Chronicle · 1372</div>
+      <h2 id="debrief-title">Destination Reached!</h2>
+      <p id="debrief-summary" style="font-size:15px; line-height:1.45; margin:0 0 10px;"></p>
+      <div id="debrief-stats" class="debrief-grid"></div>
+      <div class="real-world-box">
+        <strong>Chevauchée Raiding vs. Fabian Defense</strong>
+        <span id="debrief-lesson"></span>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-debrief-replay" class="btn btn-primary">New Campaign</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

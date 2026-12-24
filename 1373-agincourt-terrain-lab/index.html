@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Agincourt Terrain Lab — 1415 Soil &amp; Bottleneck Physics</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Diegetic Educational Lab UI Overlay -->
+  <div id="ui-root">
+    <!-- Top Telemetry Bar (visible during gameplay) -->
+    <header id="hud-top" class="hud-panel hidden" aria-label="Simulation Telemetry">
+      <div class="hud-brand">
+        <span class="hud-eyebrow">1415 FIELD SURVEY</span>
+        <span class="hud-title">Agincourt Terrain Lab</span>
+      </div>
+
+      <div class="telemetry-strip">
+        <div class="stat-pill" title="Elapsed march time">
+          <span class="stat-label">Transit Time</span>
+          <span class="stat-value" id="val-time">00:00</span>
+        </div>
+        <div class="stat-pill" title="Mud drag resistance factor">
+          <span class="stat-label">Mud Drag</span>
+          <span class="stat-value" id="val-drag">0.42x</span>
+        </div>
+        <div class="stat-pill" title="Soil moisture percentage">
+          <span class="stat-label">Moisture</span>
+          <span class="stat-value" id="val-moisture">35%</span>
+        </div>
+        <div class="stat-pill" title="Average squad fatigue">
+          <span class="stat-label">Fatigue</span>
+          <div class="mini-bar-wrap">
+            <div class="mini-bar-fill" id="bar-fatigue"></div>
+          </div>
+          <span class="stat-value small" id="val-fatigue">0%</span>
+        </div>
+        <div class="stat-pill hide-compact" title="Corridor width at squad front">
+          <span class="stat-label">Corridor</span>
+          <span class="stat-value" id="val-corridor">95 m</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-glossary" class="icon-btn" type="button" title="Field Guide &amp; Definitions">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+          <span class="btn-text">Guide</span>
+        </button>
+        <button id="btn-tutorial-replay" class="icon-btn" type="button" title="Replay Tutorial">
+          <span aria-hidden="true" style="font-weight:700">?</span>
+          <span class="btn-text">Help</span>
+        </button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound" aria-pressed="false">
+          <span id="mute-icon" aria-hidden="true">SFX</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Gauge Strip (Right side on desktop, compact pill on mobile) -->
+    <aside id="hud-gauges" class="hud-panel hidden" aria-label="Weather and Soil Gauges">
+      <div class="gauge-card">
+        <div class="gauge-header">
+          <span class="gauge-title">Rainfall</span>
+          <span class="gauge-readout" id="val-rain-gauge">12 mm/h</span>
+        </div>
+        <div class="gauge-tube">
+          <div class="gauge-fill rain-fill" id="fill-rain-gauge"></div>
+        </div>
+        <span class="gauge-sub" id="val-rain-state">Steady Autumn Rain</span>
+      </div>
+
+      <div class="gauge-card">
+        <div class="gauge-header">
+          <span class="gauge-title">Viscosity</span>
+          <span class="gauge-readout" id="val-visc-gauge">1.7 Pa·s</span>
+        </div>
+        <div class="gauge-tube">
+          <div class="gauge-fill visc-fill" id="fill-visc-gauge"></div>
+        </div>
+        <span class="gauge-sub" id="val-soil-state">Damp Plowed Loam</span>
+      </div>
+
+      <div class="gauge-card progress-card">
+        <div class="gauge-header">
+          <span class="gauge-title">Progress</span>
+          <span class="gauge-readout" id="val-progress">0%</span>
+        </div>
+        <div class="gauge-tube horizontal">
+          <div class="gauge-fill prog-fill" id="fill-progress"></div>
+        </div>
+        <span class="gauge-sub" id="val-speed">0.00 m/s avg</span>
+      </div>
+    </aside>
+
+    <!-- Lab Control Drawer Toggle (Mobile / Narrow viewports) -->
+    <button id="btn-drawer-toggle" class="drawer-toggle hidden" type="button">
+      <span>⚙ Lab Controls</span>
+    </button>
+
+    <!-- Left Lab Control Panel -->
+    <aside id="lab-controls" class="hud-panel hidden" aria-label="Terrain Physics Controls">
+      <div class="panel-header">
+        <div>
+          <span class="panel-eyebrow">TERRAIN PHYSICIST TOOLS</span>
+          <h2>Experiment Controls</h2>
+        </div>
+        <button id="btn-drawer-close" class="close-x mobile-only" type="button" aria-label="Close Controls">✕</button>
+      </div>
+
+      <div class="panel-scroll">
+        <!-- Run / Pause / Reset -->
+        <div class="sim-transport">
+          <button id="btn-run" class="btn-primary" type="button">▶ Run Test</button>
+          <button id="btn-rest" class="btn-secondary" type="button" title="Order squad to take a strategic rest stop">⏸ Rest</button>
+          <button id="btn-reset" class="btn-ghost" type="button">↺ Reset</button>
+        </div>
+
+        <!-- Scenario Presets -->
+        <div class="control-group">
+          <label class="group-label">Historical Presets</label>
+          <div class="preset-row">
+            <button class="chip-btn" data-preset="dry" type="button">Dry Survey</button>
+            <button class="chip-btn active" data-preset="agincourt" type="button">1415 Mud</button>
+            <button class="chip-btn" data-preset="storm" type="button">Storm Crush</button>
+          </div>
+        </div>
+
+        <!-- Armor Weight Selector -->
+        <div class="control-group">
+          <div class="label-row">
+            <label class="group-label">Armor Load</label>
+            <span class="value-badge" id="lbl-armor-mass">32 kg</span>
+          </div>
+          <div class="segmented-row" role="radiogroup" aria-label="Armor Weight">
+            <button class="seg-btn" data-armor="light" type="button">Light<br><small>8 kg</small></button>
+            <button class="seg-btn" data-armor="medium" type="button">Mail<br><small>18 kg</small></button>
+            <button class="seg-btn active" data-armor="heavy" type="button">Plate<br><small>32 kg</small></button>
+          </div>
+        </div>
+
+        <!-- Rainfall & Soil Moisture -->
+        <div class="control-group">
+          <div class="label-row">
+            <label class="group-label" for="slider-rain">Rainfall Intensity</label>
+            <span class="value-badge" id="lbl-rain">12 mm/h</span>
+          </div>
+          <input id="slider-rain" type="range" min="0" max="30" step="1" value="12">
+          <label class="toggle-row">
+            <input id="chk-rain-cycle" type="checkbox" checked>
+            <span>Dynamic Autumn Rain Cycle</span>
+          </label>
+        </div>
+
+        <!-- Corridor Width -->
+        <div class="control-group">
+          <div class="label-row">
+            <label class="group-label" for="slider-corridor">Bottleneck Width</label>
+            <span class="value-badge" id="lbl-corridor">75 m</span>
+          </div>
+          <input id="slider-corridor" type="range" min="40" max="150" step="5" value="75">
+          <div class="range-hints">
+            <span>40m Tight Funnel</span>
+            <span>150m Wide Field</span>
+          </div>
+        </div>
+
+        <!-- Marching Pace -->
+        <div class="control-group">
+          <label class="group-label">Marching Pace</label>
+          <div class="segmented-row" role="radiogroup" aria-label="Marching Pace">
+            <button class="seg-btn" data-pace="cautious" type="button">Cautious</button>
+            <button class="seg-btn active" data-pace="steady" type="button">Steady</button>
+            <button class="seg-btn" data-pace="forced" type="button">Forced</button>
+          </div>
+        </div>
+
+        <!-- Trial Comparison Log -->
+        <div class="control-group">
+          <div class="label-row">
+            <label class="group-label">Recorded Trials</label>
+            <span class="muted-note" id="lbl-trial-count">0 saved</span>
+          </div>
+          <div id="trial-log" class="trial-log">
+            <div class="trial-empty">Run a test to log transit time &amp; fatigue for comparison.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Title Overlay (over live animated field) -->
+    <section id="title-overlay" class="modal-backdrop" aria-label="Welcome to Agincourt Terrain Lab">
+      <div class="title-card">
+        <div class="title-badge">HISTORICAL TERRAIN PHYSICS LAB · 1415</div>
+        <h1>Agincourt Terrain Lab</h1>
+        <p class="title-subtitle">
+          Investigate how autumn rainfall, plowed clay soil viscosity, heavy armor, and converging forest edges shaped movement across a 300-meter field.
+        </p>
+        <div class="title-pillars">
+          <div class="pillar">
+            <strong>Soil Viscosity</strong>
+            <span>Watch ochre earth turn to heavy slate mud</span>
+          </div>
+          <div class="pillar">
+            <strong>Bottleneck Math</strong>
+            <span>Measure how narrowing woods slow a squad</span>
+          </div>
+          <div class="pillar">
+            <strong>Fatigue &amp; Pace</strong>
+            <span>Balance armor weight with strategic rest</span>
+          </div>
+        </div>
+        <div class="title-cta-row">
+          <button id="btn-start-lab" class="btn-primary btn-large" type="button">Begin Field Survey</button>
+        </div>
+        <p class="title-hint">Includes an interactive K–12 physics walkthrough &amp; live concept guide.</p>
+      </div>
+    </section>
+
+    <!-- Interactive Introductory Tutorial Wizard -->
+    <section id="tutorial-modal" class="wizard-card hidden" role="dialog" aria-labelledby="tut-title">
+      <div class="wizard-header">
+        <span class="wizard-step" id="tut-step-badge">STEP 1 OF 4</span>
+        <button id="btn-tut-skip" class="text-btn" type="button">Skip Tour</button>
+      </div>
+      <h3 id="tut-title">Welcome, Terrain Physicist!</h3>
+      <p id="tut-body"></p>
+      <div class="wizard-callout" id="tut-callout"></div>
+      <div class="wizard-footer">
+        <button id="btn-tut-prev" class="btn-ghost" type="button">Back</button>
+        <button id="btn-tut-next" class="btn-primary" type="button">Next</button>
+      </div>
+    </section>
+
+    <!-- Automatic Concept Explanation Pop-up -->
+    <section id="concept-modal" class="modal-backdrop hidden" role="dialog" aria-labelledby="concept-title">
+      <div class="concept-card">
+        <div class="concept-top">
+          <span class="concept-tag" id="concept-tag">NEW PHYSICS CONCEPT</span>
+          <button id="btn-concept-close-x" class="close-x" type="button" aria-label="Close">✕</button>
+        </div>
+        <h2 id="concept-title">Soil Viscosity</h2>
+        <p class="concept-plain" id="concept-plain"></p>
+        <div class="concept-grid">
+          <div class="concept-box">
+            <h4>In 1415 History</h4>
+            <p id="concept-history"></p>
+          </div>
+          <div class="concept-box">
+            <h4>Real-World Science Today</h4>
+            <p id="concept-modern"></p>
+          </div>
+        </div>
+        <div class="concept-footer">
+          <button id="btn-concept-ok" class="btn-primary" type="button">Got It — Continue</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trial Complete Summary Modal -->
+    <section id="summary-modal" class="modal-backdrop hidden" role="dialog" aria-labelledby="summary-title">
+      <div class="concept-card summary-card">
+        <div class="concept-top">
+          <span class="concept-tag">FIELD TRIAL COMPLETE</span>
+          <button id="btn-summary-close-x" class="close-x" type="button" aria-label="Close">✕</button>
+        </div>
+        <h2 id="summary-title">300m Transit Survey Recorded</h2>
+        <div class="summary-stats" id="summary-stats"></div>
+        <p class="summary-takeaway" id="summary-takeaway"></p>
+        <div class="concept-footer">
+          <button id="btn-summary-again" class="btn-secondary" type="button">Change Variables</button>
+          <button id="btn-summary-rerun" class="btn-primary" type="button">Reset &amp; Retest</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Field Guide / Glossary Modal -->
+    <section id="glossary-modal" class="modal-backdrop hidden" role="dialog" aria-labelledby="glossary-title">
+      <div class="concept-card glossary-card">
+        <div class="concept-top">
+          <span class="concept-tag">K–12 FIELD GUIDE</span>
+          <button id="btn-glossary-close" class="close-x" type="button" aria-label="Close">✕</button>
+        </div>
+        <h2 id="glossary-title">Terrain Physics Glossary</h2>
+        <div id="glossary-list" class="glossary-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
