@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Beacons of Joseon — Signal Fires &amp; Grain Granaries</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --hanji: #f4ead5;
+      --hanji-dark: #e6d7b7;
+      --hanji-deep: #d5c199;
+      --ink: #241d17;
+      --ink-soft: #4e4237;
+      --vermilion: #b8362e;
+      --vermilion-bright: #d94a3f;
+      --jade: #24785d;
+      --gold: #c2871b;
+      --azure: #28629e;
+      --violet: #713d8f;
+      --border-ink: rgba(48, 36, 26, 0.35);
+      --shadow-scroll: 0 10px 28px rgba(24, 16, 10, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #dfd1b4;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Diegetic Hanji scroll card */
+    .hanji-panel {
+      background: linear-gradient(180deg, rgba(249, 242, 226, 0.96) 0%, rgba(236, 222, 194, 0.96) 100%);
+      border: 2px solid #5c4632;
+      box-shadow: var(--shadow-scroll), inset 0 0 0 2px rgba(255, 250, 238, 0.55);
+      border-radius: 10px;
+      color: var(--ink);
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.2;
+      padding: 9px 16px;
+      min-height: 44px;
+      min-width: 44px;
+      border-radius: 8px;
+      border: 2px solid #5c4632;
+      background: linear-gradient(180deg, #faf3e3 0%, #e4d2ad 100%);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.12s ease;
+      box-shadow: 0 2px 6px rgba(36, 24, 14, 0.2);
+    }
+
+    .btn:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #cf463c 0%, #a52d25 100%);
+      border-color: #6b1b16;
+      color: #fff8ed;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #dba12f 0%, #b57a14 100%);
+      border-color: #6f4809;
+      color: #fffaf0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-jade {
+      background: linear-gradient(180deg, #2e8e6e 0%, #1f6950 100%);
+      border-color: #134433;
+      color: #fffaf0;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-icon {
+      padding: 8px 12px;
+      font-size: 16px;
+    }
+
+    /* TOP HUD */
+    #top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-left: 56px; /* clear top-left host Play menu on phones/embed */
+    }
+
+    .hud-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 72px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    .hud-value {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 28px;
+      background: rgba(92, 70, 50, 0.28);
+    }
+
+    /* 5 Beacon beads */
+    .beacon-beads {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .bead {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(36, 29, 23, 0.55);
+      background: rgba(120, 105, 90, 0.25);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .bead.lit {
+      transform: scale(1.15);
+      border-color: #fff8e7;
+    }
+
+    /* Nightfall timer bar */
+    .timer-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 112px;
+    }
+
+    .timer-track {
+      width: 100%;
+      height: 9px;
+      background: rgba(56, 42, 30, 0.2);
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 42, 30, 0.35);
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #d89a29, #c83e37);
+      transition: width 0.2s linear;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* TUTORIAL BANNER */
+    #tutorial-banner {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      top: 86px;
+      max-width: 300px;
+      width: calc(100vw - 32px);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      border-left: 6px solid var(--vermilion);
+      z-index: 15;
+    }
+
+    .tut-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 8px;
+    }
+
+    .tut-text {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .tut-step {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--vermilion);
+    }
+
+    .tut-msg {
+      font-size: 15px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    /* BOTTOM HUD BAR */
+    #bottom-hud {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .bottom-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .policy-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+    }
+
+    .policy-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-soft);
+      margin-right: 4px;
+    }
+
+    .policy-btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 10px;
+      min-height: 36px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(92, 70, 50, 0.45);
+      background: rgba(255, 250, 240, 0.65);
+      color: var(--ink-soft);
+      cursor: pointer;
+    }
+
+    .policy-btn.active {
+      background: #4e3928;
+      color: #fff7e6;
+      border-color: #2f2014;
+    }
+
+    .hint-pill {
+      padding: 8px 12px;
+      font-size: 14px;
+      color: var(--ink-soft);
+    }
+
+    /* GRANARY / STATION DRAWER */
+    #side-drawer {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      top: 86px;
+      bottom: 84px;
+      width: min(350px, calc(100vw - 28px));
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      z-index: 20;
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1.5px solid var(--border-ink);
+      padding-bottom: 10px;
+    }
+
+    .drawer-title {
+      margin: 0;
+      font-size: 21px;
+      line-height: 1.15;
+    }
+
+    .drawer-sub {
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin-top: 2px;
+    }
+
+    .grain-meter-box {
+      background: rgba(78, 60, 42, 0.08);
+      border: 1px solid var(--border-ink);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .grain-bar-track {
+      width: 100%;
+      height: 14px;
+      background: rgba(50, 38, 28, 0.18);
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid rgba(50, 38, 28, 0.3);
+    }
+
+    .grain-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #d89f2c, #6ca14a);
+      transition: width 0.25s ease;
+    }
+
+    .drawer-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .drawer-section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+    }
+
+    .transfer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      background: rgba(255, 250, 239, 0.6);
+      border: 1px solid var(--border-ink);
+      border-radius: 7px;
+      font-size: 14px;
+    }
+
+    .transfer-row .btn {
+      padding: 5px 10px;
+      min-height: 36px;
+      font-size: 13px;
+    }
+
+    /* MODAL BACKDROP (Title, Educational Popup, Glossary, End Screen) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(26, 20, 14, 0.52);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+
+    /* Title Screen */
+    #title-modal {
+      background: radial-gradient(circle at center, rgba(28, 21, 15, 0.28) 0%, rgba(22, 16, 11, 0.58) 100%);
+    }
+
+    .title-card {
+      max-width: 540px;
+      width: 100%;
+      padding: 28px 28px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .royal-seal {
+      display: inline-block;
+      padding: 4px 12px;
+      border: 2px solid var(--vermilion);
+      color: var(--vermilion);
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: clamp(32px, 5vw, 46px);
+      line-height: 1.08;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+    }
+
+    .title-subtitle {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+      max-width: 440px;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+      margin: 4px 0;
+    }
+
+    .pillar {
+      background: rgba(92, 70, 50, 0.08);
+      border: 1px solid var(--border-ink);
+      border-radius: 8px;
+      padding: 9px 8px;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .pillar strong {
+      display: block;
+      font-size: 14px;
+      color: var(--vermilion);
+      margin-bottom: 2px;
+    }
+
+    .title-cta {
+      font-size: 19px;
+      padding: 13px 32px;
+      min-height: 52px;
+      margin-top: 4px;
+    }
+
+    /* Educational Popup */
+    .edu-card {
+      max-width: 560px;
+      width: 100%;
+      max-height: min(86dvh, 660px);
+      overflow-y: auto;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .edu-tag {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--vermilion);
+    }
+
+    .edu-title {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.15;
+    }
+
+    .edu-body {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--ink);
+    }
+
+    .callout-box {
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 14.5px;
+      line-height: 1.45;
+    }
+
+    .callout-vocab {
+      background: rgba(194, 135, 27, 0.14);
+      border-left: 4px solid var(--gold);
+    }
+
+    .callout-realworld {
+      background: rgba(36, 120, 93, 0.12);
+      border-left: 4px solid var(--jade);
+    }
+
+    .callout-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 3px;
+    }
+
+    .edu-footer {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+
+    /* Toast notification */
+    #toast {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      top: 78px;
+      max-width: 300px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.3;
+      z-index: 25;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Hide desktop hint pill on compact screens so bottom HUD stays single-row */
+    @media (max-width: 1100px) {
+      .hint-pill {
+        display: none;
+      }
+    }
+
+    /* Compact landscape mobile & tablet (e.g. 844x390) */
+    @media (max-width: 960px), (max-height: 500px) {
+      #top-hud {
+        padding-left: 48px;
+        gap: 6px;
+        flex-wrap: nowrap;
+        align-items: center;
+      }
+      .hud-strip {
+        padding: 5px 10px;
+        gap: 8px;
+        flex-wrap: nowrap;
+      }
+      .hud-stat {
+        min-width: auto;
+      }
+      .hud-label {
+        font-size: 9.5px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .hud-divider {
+        height: 20px;
+      }
+      .timer-wrap {
+        min-width: 78px;
+      }
+      .btn {
+        font-size: 13px;
+        padding: 6px 11px;
+        min-height: 38px;
+      }
+      .policy-title {
+        display: none;
+      }
+      .policy-group {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .policy-btn {
+        font-size: 12px;
+        padding: 4px 8px;
+        min-height: 32px;
+      }
+      #tutorial-banner {
+        top: 66px;
+        left: max(12px, env(safe-area-inset-left));
+        max-width: 220px;
+        padding: 8px 10px;
+        gap: 5px;
+      }
+      .tut-step {
+        font-size: 10.5px;
+      }
+      .tut-msg {
+        font-size: 12.5px;
+        line-height: 1.28;
+      }
+      #toast {
+        top: 66px;
+        right: max(12px, env(safe-area-inset-right));
+        max-width: 210px;
+        font-size: 12.5px;
+        padding: 6px 10px;
+      }
+    }
+
+    /* Portrait phone (e.g. 390x844) */
+    @media (max-width: 600px) {
+      #top-hud {
+        flex-wrap: wrap;
+      }
+      .hud-strip {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .hud-divider {
+        display: none;
+      }
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+      #tutorial-banner {
+        top: 128px;
+        left: 12px;
+        right: 12px;
+        max-width: none;
+        width: auto;
+      }
+      #toast {
+        top: auto;
+        bottom: 72px;
+        left: 12px;
+        right: 12px;
+        max-width: none;
+      }
+      #side-drawer {
+        top: auto;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-height: 56dvh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-overlay">
+    <!-- Top HUD -->
+    <div id="top-hud" class="hidden">
+      <div class="hanji-panel hud-strip interactive">
+        <div class="hud-stat">
+          <span class="hud-label" id="hud-season-label">Late Winter</span>
+          <span class="hud-value" id="hud-month-val">Month 1 / 6</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat">
+          <span class="hud-label">Signal Chains</span>
+          <span class="hud-value">
+            <span id="hud-chains-val">0/5</span>
+            <span class="beacon-beads" id="hud-beads"></span>
+          </span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat">
+          <span class="hud-label">Stability</span>
+          <span class="hud-value" id="hud-stability-val">80%</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="hud-stat">
+          <span class="hud-label">Total Grain</span>
+          <span class="hud-value" id="hud-grain-val">320</span>
+        </div>
+        <div class="hud-divider"></div>
+        <div class="timer-wrap">
+          <span class="hud-label" id="hud-timer-label">Nightfall 90s</span>
+          <div class="timer-track"><div class="timer-fill" id="hud-timer-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-actions interactive">
+        <button class="btn btn-icon" id="btn-glossary" title="Glossary &amp; Field Guide">? Guide</button>
+        <button class="btn btn-icon" id="btn-mute" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Interactive Tutorial Banner -->
+    <div id="tutorial-banner" class="hanji-panel interactive hidden">
+      <div class="tut-text">
+        <span class="tut-step" id="tut-step-label">Tutorial • Step 1 of 3</span>
+        <span class="tut-msg" id="tut-step-msg">Tap the highlighted mountain beacon tower to rotate its fire mirror and link the Crimson Line to Namsan.</span>
+      </div>
+      <button class="btn" id="btn-skip-tutorial" style="font-size:13px;padding:6px 10px;">Skip</button>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div id="bottom-hud" class="hidden">
+      <div class="bottom-left interactive">
+        <div class="hanji-panel policy-group" id="policy-bar">
+          <span class="policy-title">Ration Cap:</span>
+          <button class="policy-btn" data-policy="strict">Strict</button>
+          <button class="policy-btn active" data-policy="balanced">Balanced</button>
+          <button class="policy-btn" data-policy="generous">Generous</button>
+        </div>
+        <button class="btn btn-gold hidden" id="btn-trade-offer">⚓ Trade Offer</button>
+        <div class="hanji-panel hint-pill" id="control-hint">Click relays to rotate signals • Click granaries to move grain</div>
+      </div>
+
+      <div class="interactive">
+        <button class="btn btn-primary" id="btn-advance-month">Verify Night (0/5)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Granary / Station Drawer -->
+  <aside id="side-drawer" class="hanji-panel interactive hidden"></aside>
+
+  <!-- Toast -->
+  <div id="toast" class="hanji-panel hidden"></div>
+
+  <!-- Title Screen Modal -->
+  <div id="title-modal" class="modal-backdrop interactive">
+    <div class="hanji-panel title-card">
+      <span class="royal-seal">Joseon Royal Secretariat • 1392</span>
+      <h1 class="title-heading">Beacons of Joseon</h1>
+      <p class="title-subtitle">
+        Operate Korea's five-line <strong>Bongsu</strong> signal fire network and <strong>Uichang</strong> relief granaries to guide the realm safely through the lean spring months.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar">
+          <strong>🔥 Route 5 Beacons</strong>
+          Rotate mountain relays so all-clear fires reach Namsan in Hanyang.
+        </div>
+        <div class="pillar">
+          <strong>🌾 Share Grain</strong>
+          Pre-position Uichang reserves, set ration caps, and negotiate trades.
+        </div>
+        <div class="pillar">
+          <strong>🌫️ Brave Hazards</strong>
+          Reroute signals around heavy mountain fog and clear bandit raids.
+        </div>
+      </div>
+      <button class="btn btn-primary title-cta" id="btn-start-game">Begin Royal Duty</button>
+    </div>
+  </div>
+
+  <!-- Educational Pop-up Modal -->
+  <div id="edu-modal" class="modal-backdrop interactive hidden">
+    <div class="hanji-panel edu-card">
+      <span class="edu-tag" id="edu-tag">Royal Secretariat Briefing</span>
+      <h2 class="edu-title" id="edu-title">Bongsu — The Five-Line Beacon Network</h2>
+      <p class="edu-body" id="edu-body"></p>
+      <div class="callout-box callout-vocab" id="edu-vocab-box">
+        <span class="callout-label">Plain Words (Vocabulary)</span>
+        <span id="edu-vocab"></span>
+      </div>
+      <div class="callout-box callout-realworld" id="edu-realworld-box">
+        <span class="callout-label">Real-World Connection</span>
+        <span id="edu-realworld"></span>
+      </div>
+      <div class="edu-footer">
+        <button class="btn btn-primary" id="btn-edu-ok">Understood</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop interactive hidden">
+    <div class="hanji-panel edu-card">
+      <span class="edu-tag">K–12 Field Guide &amp; Glossary</span>
+      <h2 class="edu-title">Joseon Terms &amp; Real-World Links</h2>
+      <div id="glossary-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <div class="edu-footer">
+        <button class="btn btn-primary" id="btn-glossary-close">Close Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Modal -->
+  <div id="end-modal" class="modal-backdrop interactive hidden">
+    <div class="hanji-panel title-card">
+      <span class="royal-seal" id="end-seal">Royal Decree</span>
+      <h2 class="title-heading" id="end-title" style="font-size:34px;">Harvest Secured!</h2>
+      <p class="title-subtitle" id="end-summary"></p>
+      <div class="title-pillars" id="end-stats"></div>
+      <button class="btn btn-primary title-cta" id="btn-restart-game">Play Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Monsoon Dhow Exchange — 1387 Swahili Coast</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralChart';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaUI';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --teal-deep: #0b3b49;
+      --teal-mid: #145e6e;
+      --turquoise: #2ba8a8;
+      --coral: #d96b4c;
+      --coral-dark: #a8462c;
+      --parchment: #f6ecd9;
+      --parchment-deep: #ead9bc;
+      --ink: #261b12;
+      --ink-soft: #544233;
+      --gold: #d99b26;
+      --emerald: #26895d;
+      --danger: #c63f35;
+      --shadow: 0 8px 24px rgba(10, 32, 40, 0.38);
+      --font-display: 'SpectralChart', Georgia, serif;
+      --font-body: 'VarelaUI', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0d4554;
+      font-family: var(--font-body);
+      color: var(--ink);
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Parchment Panels */
+    .chart-panel {
+      background: linear-gradient(180deg, #faf2e2 0%, #f0e1c4 100%);
+      border: 2px solid #9f7e52;
+      border-radius: 14px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      color: var(--ink);
+    }
+
+    .teal-plate {
+      background: rgba(11, 59, 73, 0.92);
+      border: 2px solid #3cb4b4;
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      color: #f6f1e4;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 14px;
+      min-height: 40px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, filter 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:active {
+      transform: scale(0.96);
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-coral {
+      background: linear-gradient(180deg, #e57b5b 0%, #c85839 100%);
+      border-color: #8f351e;
+      color: #fffaf2;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .btn-coral:hover:not(:disabled) {
+      filter: brightness(1.07);
+    }
+    .btn-teal {
+      background: linear-gradient(180deg, #217d8c 0%, #135461 100%);
+      border-color: #4dc5c5;
+      color: #f8f5ec;
+    }
+    .btn-teal:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+    .btn-parchment {
+      background: linear-gradient(180deg, #fff8eb 0%, #ead8b8 100%);
+      border-color: #a68557;
+      color: var(--ink);
+    }
+    .btn-parchment:hover:not(:disabled) {
+      filter: brightness(0.97);
+    }
+    .btn-sm {
+      padding: 6px 10px;
+      min-height: 36px;
+      font-size: 13px;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stats-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: rgba(11, 59, 73, 0.92);
+      border: 2px solid #40b4b4;
+      color: #fdf6e7;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(6, 25, 32, 0.35);
+    }
+    .stat-pill strong {
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: #ffd97d;
+    }
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #a7e4e4;
+      display: block;
+      line-height: 1;
+    }
+
+    /* Monsoon Clock Dial */
+    .monsoon-dial-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px 6px 8px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(13, 62, 76, 0.95) 0%, rgba(9, 43, 54, 0.95) 100%);
+      border: 2px solid #e6a94e;
+      color: #fff7e6;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+    .dial-svg {
+      width: 54px;
+      height: 54px;
+      flex-shrink: 0;
+    }
+    .dial-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 142px;
+    }
+    .dial-season {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: #ffe094;
+      line-height: 1.15;
+    }
+    .dial-dir {
+      font-size: 12px;
+      color: #b4eded;
+    }
+    .dial-bar-bg {
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+    .dial-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4cd4c7, #f4b24f);
+      border-radius: 99px;
+      transition: width 0.2s linear;
+    }
+
+    .hud-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Bottom Fleet & Beacon Dock */
+    #bottom-hud {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    #fleet-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dhow-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #faf2e2 0%, #ebd9b8 100%);
+      border: 2px solid #9e7c50;
+      color: var(--ink);
+      cursor: pointer;
+      min-height: 46px;
+      box-shadow: 0 4px 12px rgba(8, 28, 36, 0.35);
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+    .dhow-chip:hover {
+      border-color: var(--coral);
+    }
+    .dhow-chip.active {
+      border-color: var(--coral);
+      box-shadow: 0 0 0 3px rgba(217, 107, 76, 0.35);
+    }
+    .dhow-chip.alert {
+      border-color: var(--danger);
+      background: linear-gradient(180deg, #ffe7e2 0%, #ffd2c7 100%);
+      animation: pulseAlert 1s infinite alternate;
+    }
+    @keyframes pulseAlert {
+      from { box-shadow: 0 0 0 2px rgba(198, 63, 53, 0.35); }
+      to { box-shadow: 0 0 0 6px rgba(198, 63, 53, 0.7); }
+    }
+    .dhow-chip-title {
+      font-family: var(--font-display);
+      font-size: 14px;
+      line-height: 1.1;
+    }
+    .dhow-chip-sub {
+      font-size: 12px;
+      color: var(--ink-soft);
+      line-height: 1.2;
+    }
+
+    /* Interactive Tutorial Banner */
+    #tutorial-banner {
+      position: fixed;
+      left: 50%;
+      bottom: 76px;
+      transform: translateX(-50%);
+      width: min(600px, calc(100vw - 28px));
+      padding: 13px 16px;
+      z-index: 25;
+      display: none;
+    }
+    #tutorial-banner.visible {
+      display: block;
+    }
+    body.drawer-open #tutorial-banner.visible {
+      display: none;
+    }
+    .tut-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .tut-badge {
+      background: var(--coral);
+      color: #fff;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .tut-title {
+      font-family: var(--font-display);
+      font-size: 18px;
+      margin: 0;
+      color: var(--teal-deep);
+    }
+    .tut-body {
+      font-size: 14px;
+      line-height: 1.45;
+      margin: 0 0 10px 0;
+      color: var(--ink);
+    }
+    .tut-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Dispatch Side Drawer */
+    #dispatch-drawer {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      top: 76px;
+      bottom: 14px;
+      width: min(368px, calc(100vw - 28px));
+      padding: 12px 14px;
+      z-index: 22;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      overflow: hidden;
+    }
+    #dispatch-drawer.visible {
+      display: flex;
+    }
+    #drawer-content {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .drawer-scroll {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      min-height: 0;
+      padding-right: 2px;
+    }
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(159, 126, 82, 0.45);
+      padding-bottom: 6px;
+    }
+    .drawer-header h2 {
+      font-family: var(--font-display);
+      font-size: 18px;
+      margin: 0;
+      color: var(--teal-deep);
+    }
+    .section-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+      margin-bottom: 3px;
+      font-weight: 700;
+    }
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .choice-card {
+      background: #fffaf0;
+      border: 2px solid #c7ad83;
+      border-radius: 9px;
+      padding: 6px 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .choice-card:hover {
+      border-color: var(--turquoise);
+    }
+    .choice-card.selected {
+      border-color: var(--coral);
+      background: #fff1e8;
+      box-shadow: 0 0 0 2px rgba(217, 107, 76, 0.25);
+    }
+    .choice-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--teal-deep);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .choice-sub {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    .wind-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .wind-tailwind { background: #d4f4e4; color: #14633e; }
+    .wind-crosswind { background: #faecc8; color: #7c5209; }
+    .wind-headwind { background: #fbd9d4; color: #9c271d; }
+
+    .voyage-summary-box {
+      background: rgba(20, 94, 110, 0.1);
+      border: 1px solid rgba(20, 94, 110, 0.3);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    /* Modals (Title, Concept Wizard, Storm Scramble, Upgrades, Glossary, Fair) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 26, 34, 0.62);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+      pointer-events: auto;
+    }
+    .modal-backdrop.visible {
+      display: flex;
+    }
+    .modal-card {
+      width: min(560px, 100%);
+      max-height: min(86dvh, 720px);
+      overflow-y: auto;
+      padding: 22px;
+    }
+    .modal-card h2 {
+      font-family: var(--font-display);
+      font-size: 25px;
+      margin: 0 0 8px 0;
+      color: var(--teal-deep);
+    }
+    .modal-card p {
+      font-size: 15px;
+      line-height: 1.5;
+      margin: 0 0 12px 0;
+    }
+
+    .real-world-box {
+      background: #e5f5f3;
+      border-left: 4px solid var(--turquoise);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #11434d;
+      margin: 10px 0 14px 0;
+    }
+    .real-world-box strong {
+      display: block;
+      color: var(--teal-deep);
+      margin-bottom: 2px;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(8, 36, 46, 0.25) 0%, rgba(6, 24, 32, 0.74) 100%);
+      z-index: 50;
+      pointer-events: auto;
+    }
+    #title-overlay.hidden {
+      display: none;
+    }
+    .title-card {
+      width: min(560px, 100%);
+      padding: 28px 26px;
+      text-align: center;
+      border-width: 3px;
+    }
+    .title-eyebrow {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 99px;
+      background: var(--teal-deep);
+      color: #ffd97d;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .title-card h1 {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.1;
+      margin: 0 0 10px 0;
+      color: var(--teal-deep);
+    }
+    .title-subtitle {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink-soft);
+      margin: 0 0 18px 0;
+    }
+    .title-highlights {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+    .title-hl {
+      background: rgba(255, 250, 240, 0.8);
+      border: 1px solid #c9af84;
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+    .title-hl strong {
+      display: block;
+      color: var(--coral-dark);
+      margin-bottom: 2px;
+    }
+    .title-cta-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .btn-start {
+      font-size: 18px;
+      padding: 13px 28px;
+      min-height: 50px;
+      border-radius: 12px;
+    }
+
+    /* Upgrades & Glossary Lists */
+    .upgrade-row, .glossary-row, .storm-option {
+      background: #fffaf0;
+      border: 2px solid #c9af84;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .upgrade-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+    .upgrade-name {
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--teal-deep);
+    }
+    .storm-option {
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      display: block;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+    .storm-option:hover:not(:disabled) {
+      border-color: var(--coral);
+      transform: translateY(-1px);
+    }
+
+    /* Toast Notifications */
+    #toast-stack {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 30;
+      pointer-events: none;
+      width: min(440px, calc(100vw - 32px));
+    }
+    .toast-item {
+      background: rgba(11, 59, 73, 0.94);
+      border: 2px solid #e6a94e;
+      color: #fff7e6;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Responsive Mobile Adjustments */
+    @media (max-width: 760px) {
+      .stat-pill { padding: 5px 9px; font-size: 13px; }
+      .stat-pill strong { font-size: 15px; }
+      .dial-svg { width: 42px; height: 42px; }
+      .dial-info { min-width: 112px; }
+      .dial-season { font-size: 14px; }
+      .title-highlights { grid-template-columns: 1fr; }
+      #dispatch-drawer {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        top: auto;
+        bottom: 12px;
+        max-height: 68dvh;
+      }
+      #tutorial-banner {
+        bottom: 68px;
+        padding: 12px 14px;
+      }
+    }
+
+    /* Short Landscape Phone Viewports (e.g. 844x390) */
+    @media (max-height: 500px) {
+      #title-overlay {
+        padding: 10px;
+      }
+      .title-card {
+        padding: 14px 18px;
+        max-height: calc(100dvh - 20px);
+        overflow-y: auto;
+      }
+      .title-eyebrow {
+        margin-bottom: 4px;
+        padding: 2px 10px;
+        font-size: 11px;
+      }
+      .title-card h1 {
+        font-size: 26px;
+        margin-bottom: 6px;
+      }
+      .title-subtitle {
+        font-size: 13px;
+        line-height: 1.35;
+        margin-bottom: 10px;
+      }
+      .title-highlights {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .title-hl {
+        padding: 6px 8px;
+        font-size: 11.5px;
+        line-height: 1.25;
+      }
+      .btn-start {
+        font-size: 15px;
+        padding: 8px 20px;
+        min-height: 40px;
+      }
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .stat-pill {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .stat-pill strong {
+        font-size: 14px;
+      }
+      .monsoon-dial-card {
+        padding: 4px 10px 4px 6px;
+      }
+      .dial-svg {
+        width: 36px;
+        height: 36px;
+      }
+      .dial-season {
+        font-size: 13px;
+      }
+      .dial-dir {
+        font-size: 11px;
+      }
+      .btn-sm {
+        min-height: 32px;
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .dhow-chip {
+        min-height: 38px;
+        padding: 4px 9px;
+      }
+      #tutorial-banner {
+        bottom: 52px;
+        padding: 8px 12px;
+        width: min(540px, calc(100vw - 24px));
+      }
+      .tut-header {
+        margin-bottom: 3px;
+      }
+      .tut-title {
+        font-size: 15px;
+      }
+      .tut-body {
+        font-size: 12.5px;
+        line-height: 1.3;
+        margin-bottom: 6px;
+      }
+      #dispatch-drawer {
+        top: 56px;
+        bottom: 8px;
+        padding: 8px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Overlay over live animated Indian Ocean chart -->
+  <div id="title-overlay">
+    <div class="chart-panel title-card">
+      <span class="title-eyebrow">1387 · Swahili Coast · Indian Ocean</span>
+      <h1>Monsoon Dhow Exchange</h1>
+      <p class="title-subtitle">
+        Step into the role of <strong>Kilwa Harbor Master</strong>. Time your lateen-rigged dhows with the reversing Indian Ocean monsoon winds, tend coral-stone beacons, and connect East Africa to Arabia and India.
+      </p>
+      <div class="title-highlights">
+        <div class="title-hl">
+          <strong>Reversing Winds</strong>
+          Sail north on the Kusi monsoon and return south on the Kaskazi.
+        </div>
+        <div class="title-hl">
+          <strong>Harbor Logistics</strong>
+          Budget water rations, sail repairs, cargo profits, and coral beacons.
+        </div>
+        <div class="title-hl">
+          <strong>Annual Fair</strong>
+          Survive sudden squalls to celebrate the Monsoon Arrival Fair.
+        </div>
+      </div>
+      <div class="title-cta-row">
+        <button id="btn-start-game" class="btn btn-coral btn-start">Set Sail (Start)</button>
+        <button id="btn-continue-game" class="btn btn-teal btn-start" style="display:none;">Continue Log</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="ui-root" style="display:none;">
+    <div id="top-hud">
+      <div class="hud-stats-group interactive">
+        <div class="stat-pill" title="Gold Dinars used to buy cargo, light beacons, and upgrade Kilwa Harbor">
+          <div>
+            <span class="stat-label">Treasury</span>
+            <strong id="hud-coins">350</strong> <span style="font-size:12px;">Dinars</span>
+          </div>
+        </div>
+        <div class="stat-pill" title="Harbor Reputation earned from timely arrivals and annual fairs">
+          <div>
+            <span class="stat-label">Reputation</span>
+            <strong id="hud-rep">100</strong>
+          </div>
+        </div>
+        <div class="stat-pill" title="Current Year on the Swahili Coast">
+          <div>
+            <span class="stat-label">Year</span>
+            <strong id="hud-year">1387</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monsoon Clock Dial -->
+      <div id="monsoon-dial" class="monsoon-dial-card interactive" title="Click to learn how Monsoon Winds reverse each season">
+        <svg class="dial-svg" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="29" fill="#0d3d4b" stroke="#e6a94e" stroke-width="2.5" />
+          <path d="M 32 5 A 27 27 0 0 1 59 32" fill="none" stroke="#4cd4c7" stroke-width="4" stroke-linecap="round" opacity="0.65" />
+          <path d="M 32 59 A 27 27 0 0 1 5 32" fill="none" stroke="#e57b5b" stroke-width="4" stroke-linecap="round" opacity="0.65" />
+          <text x="32" y="13" text-anchor="middle" fill="#ffe6a8" font-size="8" font-weight="bold">N</text>
+          <text x="54" y="35" text-anchor="middle" fill="#a8e2e2" font-size="8">E</text>
+          <text x="32" y="57" text-anchor="middle" fill="#a8e2e2" font-size="8">S</text>
+          <text x="10" y="35" text-anchor="middle" fill="#a8e2e2" font-size="8">W</text>
+          <g id="dial-arrow-group" transform="rotate(45 32 32)">
+            <line x1="32" y1="46" x2="32" y2="16" stroke="#ffdf85" stroke-width="3.5" stroke-linecap="round" />
+            <polygon points="32,10 25,22 39,22" fill="#ffdf85" />
+          </g>
+        </svg>
+        <div class="dial-info">
+          <span id="dial-season-name" class="dial-season">Kusi Monsoon</span>
+          <span id="dial-wind-dir" class="dial-dir">Blowing NE → Arabia/India</span>
+          <div class="dial-bar-bg"><div id="dial-progress" class="dial-bar-fill" style="width: 10%;"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-actions-group interactive">
+        <button id="btn-speed" class="btn btn-teal btn-sm" title="Toggle sailing speed">1× Speed</button>
+        <button id="btn-upgrades" class="btn btn-coral btn-sm">Upgrades</button>
+        <button id="btn-glossary" class="btn btn-parchment btn-sm">Glossary</button>
+        <button id="btn-mute" class="btn btn-parchment btn-sm" title="Toggle Sound">Sound: On</button>
+      </div>
+    </div>
+
+    <div id="bottom-hud">
+      <div id="fleet-bar" class="interactive"></div>
+      <div id="beacon-quick-wrap" class="interactive">
+        <button id="btn-relight-all" class="btn btn-coral btn-sm" style="display:none;">Relight Beacons (15d)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack"></div>
+
+  <!-- Interactive Tutorial Banner -->
+  <div id="tutorial-banner" class="chart-panel interactive">
+    <div class="tut-header">
+      <span id="tut-step-badge" class="tut-badge">Step 1 of 4</span>
+      <button id="btn-tut-skip" class="btn btn-parchment btn-sm">Skip Guide</button>
+    </div>
+    <h3 id="tut-title" class="tut-title">Welcome, Kilwa Harbor Master!</h3>
+    <p id="tut-body" class="tut-body"></p>
+    <div class="tut-footer">
+      <span id="tut-hint" style="font-size:12.5px;color:var(--ink-soft);"></span>
+      <button id="btn-tut-next" class="btn btn-coral btn-sm">Next →</button>
+    </div>
+  </div>
+
+  <!-- Port / Dhow Dispatch Drawer -->
+  <div id="dispatch-drawer" class="chart-panel interactive">
+    <div class="drawer-header">
+      <h2 id="drawer-title">Dispatch Dhow</h2>
+      <button id="btn-close-drawer" class="btn btn-parchment btn-sm">✕</button>
+    </div>
+    <div id="drawer-content"></div>
+  </div>
+
+  <!-- Concept Wizard / Educational Explanation Modal -->
+  <div id="concept-modal" class="modal-backdrop">
+    <div class="chart-panel modal-card">
+      <span id="concept-badge" class="title-eyebrow" style="margin-bottom:8px;">Harbor Master's Guide</span>
+      <h2 id="concept-title">New Concept</h2>
+      <p id="concept-body"></p>
+      <div class="real-world-box">
+        <strong>Real-World Logistics Connection</strong>
+        <span id="concept-realworld"></span>
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button id="btn-concept-ok" class="btn btn-coral">Got It — Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Storm Recovery Scramble Modal -->
+  <div id="storm-modal" class="modal-backdrop">
+    <div class="chart-panel modal-card" style="border-color: var(--danger);">
+      <span class="title-eyebrow" style="background: var(--danger); margin-bottom:8px;">Sudden Indian Ocean Squall!</span>
+      <h2 id="storm-title">Storm Recovery Scramble</h2>
+      <p id="storm-body"></p>
+      <div id="storm-options"></div>
+    </div>
+  </div>
+
+  <!-- Harbor Upgrades Modal -->
+  <div id="upgrades-modal" class="modal-backdrop">
+    <div class="chart-panel modal-card">
+      <div class="drawer-header" style="margin-bottom:12px;">
+        <h2>Kilwa Harbor Upgrades</h2>
+        <button id="btn-close-upgrades" class="btn btn-parchment btn-sm">Close</button>
+      </div>
+      <p style="font-size:14px;color:var(--ink-soft);margin-bottom:12px;">
+        Invest trade profits into coastal infrastructure to carry more cargo, guide ships safely, and grow your dhow fleet.
+      </p>
+      <div id="upgrades-list"></div>
+    </div>
+  </div>
+
+  <!-- Maritime Glossary Modal -->
+  <div id="glossary-modal" class="modal-backdrop">
+    <div class="chart-panel modal-card">
+      <div class="drawer-header" style="margin-bottom:12px;">
+        <h2>1387 Maritime Glossary</h2>
+        <button id="btn-close-glossary" class="btn btn-parchment btn-sm">Close</button>
+      </div>
+      <div id="glossary-list"></div>
+    </div>
+  </div>
+
+  <!-- Annual Monsoon Arrival Fair Modal -->
+  <div id="fair-modal" class="modal-backdrop">
+    <div class="chart-panel modal-card" style="text-align:center;">
+      <span class="title-eyebrow" style="background: var(--gold); color: var(--ink); margin-bottom:8px;">Annual Celebration</span>
+      <h2 id="fair-title">Monsoon Arrival Fair</h2>
+      <p id="fair-subtitle"></p>
+      <div id="fair-stats" class="voyage-summary-box" style="text-align:left;margin-bottom:12px;"></div>
+      <div class="real-world-box" style="text-align:left;">
+        <strong>Seasonal Trade Reflection</strong>
+        <span id="fair-insight"></span>
+      </div>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+        <button id="btn-fair-continue" class="btn btn-coral">Begin Next Year</button>
+        <button id="btn-fair-newrun" class="btn btn-parchment" style="display:none;">Start Fresh Run</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

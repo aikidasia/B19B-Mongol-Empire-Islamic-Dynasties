@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Gold &amp; Salt Ledger · 1385 Mali Empire</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #F4E7CE;
+      --parchment-light: #FBF4E4;
+      --sand: #E8D5B0;
+      --sand-dark: #D5BA8A;
+      --ink: #2E1E12;
+      --ink-muted: #5C432D;
+      --gold: #C89B3C;
+      --gold-bright: #E5B94E;
+      --gold-dark: #8C6214;
+      --terracotta: #B85D3B;
+      --terracotta-dark: #8E371B;
+      --teal: #2E7D6B;
+      --teal-light: #DCEEE9;
+      --shadow: 0 4px 14px rgba(46, 30, 18, 0.14);
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #F7ECDA 0%, #E8D5B0 100%);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      user-select: none;
+    }
+
+    .mono {
+      font-family: 'SpaceMono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main Application Shell */
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    /* 1. Header Bar */
+    .ledger-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: linear-gradient(180deg, #3A2516 0%, #2A1A0F 100%);
+      color: #FBF4E4;
+      border-bottom: 3px solid var(--gold);
+      box-shadow: 0 2px 10px rgba(46, 30, 18, 0.25);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-seal {
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: #DEC9A4;
+      white-space: nowrap;
+    }
+
+    .kpi-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: center;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+
+    .kpi-pill {
+      display: flex;
+      flex-direction: column;
+      background: rgba(251, 244, 228, 0.1);
+      border: 1px solid rgba(229, 185, 78, 0.38);
+      border-radius: 8px;
+      padding: 4px 10px;
+      min-width: 116px;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #E2CFA8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .kpi-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: #FFF9EC;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .kpi-value.gold { color: var(--gold-bright); }
+    .kpi-value.safe { color: #6CD4B9; }
+    .kpi-value.warning { color: #F5C35B; }
+    .kpi-value.danger { color: #FF8E6E; }
+
+    .inflation-bar-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 99px;
+      margin-top: 3px;
+      overflow: hidden;
+    }
+
+    .inflation-bar-fill {
+      height: 100%;
+      width: 15%;
+      background: #2E7D6B;
+      border-radius: 99px;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: rgba(251, 244, 228, 0.12);
+      color: #FBF4E4;
+      border: 1px solid rgba(229, 185, 78, 0.45);
+      border-radius: 8px;
+      padding: 6px 10px;
+      min-height: 36px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover { background: rgba(229, 185, 78, 0.24); }
+    .icon-btn:active { transform: scale(0.97); }
+
+    /* 2. Main Dashboard Workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.42fr 1fr;
+      gap: 10px;
+      padding: 10px 12px;
+      overflow: hidden;
+    }
+
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--parchment-light);
+      border: 2px solid var(--gold);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    /* Caravan Flow Map Panel */
+    .map-card {
+      flex: 1.58;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--sand);
+    }
+
+    .map-header-strip {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 4;
+      gap: 8px;
+    }
+
+    .map-header-strip.hidden { display: none; }
+
+    .map-legend {
+      background: rgba(251, 244, 228, 0.92);
+      border: 1px solid var(--gold);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      pointer-events: auto;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .map-status-pill {
+      background: rgba(46, 30, 18, 0.88);
+      color: #FBF4E4;
+      border: 1px solid var(--gold);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      pointer-events: auto;
+    }
+
+    .map-status-pill.storm {
+      background: var(--terracotta-dark);
+      border-color: #FFD29D;
+      animation: pulseBorder 1.4s infinite;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(184, 93, 59, 0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(184, 93, 59, 0); }
+    }
+
+    #map-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* Hub Inspector Drawer (floating bottom-left on map) */
+    .hub-callout {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      max-width: 280px;
+      max-height: calc(100% - 16px);
+      overflow-y: auto;
+      background: rgba(251, 244, 228, 0.97);
+      border: 2px solid var(--gold-dark);
+      border-radius: 9px;
+      padding: 8px 10px;
+      box-shadow: 0 4px 14px rgba(46, 30, 18, 0.24);
+      z-index: 6;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .hub-callout.hidden { display: none; }
+
+    .hub-callout-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .hub-callout-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .hub-close-btn {
+      background: none;
+      border: none;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .hub-stocks {
+      display: flex;
+      gap: 8px;
+      margin: 5px 0;
+      font-size: 11px;
+    }
+
+    .stock-chip {
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 700;
+    }
+    .stock-chip.gold { background: #F5E5BD; color: #7C540B; }
+    .stock-chip.salt { background: var(--teal-light); color: #1E5A4C; }
+
+    /* Charts Row */
+    .charts-row {
+      flex: 0.72;
+      min-height: 116px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .chart-card {
+      padding: 6px 10px 6px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .chart-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 2px;
+      flex-shrink: 0;
+    }
+
+    .chart-canvas-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
+    .chart-canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Policy Controls Column */
+    .controls-card {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .policy-block {
+      background: var(--parchment);
+      border: 1px solid var(--sand-dark);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .policy-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .policy-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .policy-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--parchment-light);
+      border: 1px solid var(--gold);
+      color: var(--ink);
+    }
+
+    .policy-desc {
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.3;
+      margin: 0 0 6px;
+    }
+
+    /* Segmented 3-way Exchange buttons */
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .seg-btn {
+      background: var(--parchment-light);
+      color: var(--ink);
+      border: 1.5px solid var(--sand-dark);
+      border-radius: 7px;
+      padding: 6px 4px;
+      min-height: 36px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      line-height: 1.15;
+    }
+
+    .seg-btn:hover { border-color: var(--gold); }
+    .seg-btn.active {
+      background: #2E1E12;
+      color: var(--gold-bright);
+      border-color: var(--gold);
+    }
+
+    /* Tariff Slider */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type='range'] {
+      flex: 1;
+      accent-color: var(--gold-dark);
+      height: 24px;
+      cursor: pointer;
+    }
+
+    .tariff-preview {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    /* Gradual Release Toggle + Progress */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .switch-btn {
+      padding: 5px 12px;
+      min-height: 34px;
+      border-radius: 99px;
+      border: 1.5px solid var(--gold-dark);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .switch-btn.off {
+      background: var(--parchment-light);
+      color: var(--ink-muted);
+    }
+
+    .switch-btn.on {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: #1F5B4D;
+    }
+
+    .drip-chips {
+      display: flex;
+      gap: 5px;
+    }
+
+    .chip-btn {
+      padding: 4px 8px;
+      min-height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--sand-dark);
+      background: var(--parchment-light);
+      color: var(--ink);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .chip-btn.active {
+      background: var(--gold);
+      color: #2E1E12;
+      border-color: var(--gold-dark);
+      font-weight: 700;
+    }
+
+    .hajj-progress-wrap {
+      margin-top: 4px;
+    }
+
+    .hajj-progress-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      margin-bottom: 3px;
+      color: var(--ink);
+    }
+
+    .hajj-track {
+      height: 8px;
+      background: var(--sand-dark);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .hajj-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--teal) 0%, var(--gold) 100%);
+      transition: width 0.3s ease;
+    }
+
+    /* Emergency Reserve Button */
+    .emergency-btn {
+      width: 100%;
+      min-height: 40px;
+      border-radius: 8px;
+      border: 2px solid var(--sand-dark);
+      background: var(--parchment-light);
+      color: var(--ink-muted);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: not-allowed;
+      padding: 6px 10px;
+      transition: all 0.2s;
+    }
+
+    .emergency-btn.alert {
+      background: linear-gradient(180deg, #C86742 0%, #9E3D22 100%);
+      color: #FFF9EC;
+      border-color: #FFD29D;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(158, 61, 34, 0.35);
+      animation: pulseBorder 1.5s infinite;
+    }
+
+    .emergency-btn.mitigated {
+      background: var(--teal-light);
+      color: #1E5A4C;
+      border-color: var(--teal);
+      cursor: default;
+    }
+
+    /* Turn Action Bar */
+    .advance-card {
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .advance-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .primary-cta {
+      flex: 1;
+      min-height: 44px;
+      border-radius: 9px;
+      border: 2px solid #6E4909;
+      background: linear-gradient(180deg, #EBC35F 0%, #C6932E 100%);
+      color: #26160B;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(46, 30, 18, 0.22);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    .primary-cta:hover { filter: brightness(1.05); }
+    .primary-cta:active { transform: scale(0.98); }
+
+    .auto-btn {
+      min-height: 44px;
+      min-width: 78px;
+      border-radius: 9px;
+      border: 2px solid var(--gold-dark);
+      background: var(--parchment);
+      color: var(--ink);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 10px;
+    }
+
+    .auto-btn.active {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: #1E5A4C;
+    }
+
+    .cycle-ticker {
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.25;
+      min-height: 16px;
+    }
+
+    /* Vocabulary inline tooltips */
+    .term-link {
+      border-bottom: 1.5px dotted currentColor;
+      cursor: help;
+      font-weight: 700;
+    }
+
+    #term-tooltip {
+      position: fixed;
+      max-width: 280px;
+      background: #2E1E12;
+      color: #FBF4E4;
+      border: 2px solid var(--gold-bright);
+      border-radius: 9px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      z-index: 120;
+      font-size: 13px;
+      line-height: 1.4;
+      pointer-events: auto;
+    }
+
+    #term-tooltip.hidden { display: none; }
+    #term-tooltip h4 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      color: var(--gold-bright);
+    }
+    #term-tooltip p { margin: 0 0 5px; }
+    #term-tooltip .tip-rw {
+      font-size: 11px;
+      color: #D7C4A3;
+      border-top: 1px solid rgba(229, 185, 78, 0.3);
+      padding-top: 5px;
+    }
+
+    /* Overlays & Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(34, 20, 10, 0.62);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--parchment-light);
+      border: 3px solid var(--gold);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 14px 40px rgba(24, 14, 6, 0.45);
+      color: var(--ink);
+    }
+
+    .title-card {
+      max-width: 500px;
+      text-align: center;
+      background: linear-gradient(180deg, #FBF4E4 0%, #EFE0BE 100%);
+    }
+
+    .title-seal {
+      width: 92px;
+      height: 92px;
+      object-fit: contain;
+      margin: 0 auto 8px;
+      display: block;
+      filter: drop-shadow(0 4px 10px rgba(46, 30, 18, 0.3));
+    }
+
+    .title-eyebrow {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--terracotta);
+      margin-bottom: 4px;
+    }
+
+    .title-heading {
+      margin: 0 0 8px;
+      font-size: 32px;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    .title-desc {
+      margin: 0 0 14px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+    }
+
+    .title-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .title-pill {
+      background: var(--parchment);
+      border: 1px solid var(--gold);
+      border-radius: 99px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .title-btn-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .modal-badge {
+      display: inline-block;
+      background: #2E1E12;
+      color: var(--gold-bright);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 22px;
+      line-height: 1.2;
+    }
+
+    .modal-body {
+      margin: 0 0 10px;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .modal-tip-box {
+      background: var(--teal-light);
+      border-left: 4px solid var(--teal);
+      padding: 8px 11px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      margin-bottom: 10px;
+      color: #164439;
+    }
+
+    .modal-rw-box {
+      background: var(--parchment);
+      border-left: 4px solid var(--gold);
+      padding: 8px 11px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      color: var(--ink-muted);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .secondary-btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1.5px solid var(--gold-dark);
+      background: var(--parchment);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Title mode: keep live animated caravan map visible while hiding inactive HUD behind modal */
+    #app.title-mode .ledger-header,
+    #app.title-mode .charts-row,
+    #app.title-mode .right-col,
+    #app.title-mode .map-header-strip,
+    #app.title-mode .hub-callout {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Tutorial Spotlight & Docked Non-Overlapping Banner */
+    .tutorial-highlight {
+      box-shadow: 0 0 0 3px #E5B94E, 0 0 18px rgba(229, 185, 78, 0.72) !important;
+      border-color: #E5B94E !important;
+    }
+
+    #tutorial-popover {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: linear-gradient(90deg, #FBF4E4 0%, #F3E2BE 100%);
+      border-bottom: 2px solid var(--gold);
+      box-shadow: 0 3px 10px rgba(46, 30, 18, 0.14);
+      flex-shrink: 0;
+      z-index: 18;
+    }
+
+    #tutorial-popover.hidden { display: none; }
+
+    .tut-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tut-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 2px;
+    }
+
+    .tut-step-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #FBF4E4;
+      background: var(--terracotta);
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-weight: 700;
+    }
+
+    .tut-title {
+      margin: 0;
+      font-size: 15px;
+      color: var(--ink);
+    }
+
+    .tut-body {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.32;
+      color: var(--ink);
+    }
+
+    .tut-hint {
+      margin: 2px 0 0;
+      font-size: 11.5px;
+      color: var(--teal);
+      font-weight: 700;
+    }
+
+    .tut-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Glossary List */
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .glossary-item {
+      background: var(--parchment);
+      border: 1px solid var(--sand-dark);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+
+    .glossary-item h4 {
+      margin: 0 0 3px;
+      font-size: 15px;
+      color: var(--ink);
+    }
+
+    .glossary-item p {
+      margin: 0 0 4px;
+      font-size: 13.5px;
+      line-height: 1.38;
+    }
+
+    .glossary-item .rw {
+      font-size: 12px;
+      color: var(--teal);
+      font-weight: 700;
+    }
+
+    /* Debrief Stats */
+    .debrief-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .debrief-stat {
+      background: var(--parchment);
+      border: 1px solid var(--gold);
+      border-radius: 8px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .debrief-stat-label {
+      font-size: 11px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .debrief-stat-val {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Narrow Editor Pane (~820px) & Tablet adjustments */
+    @media (max-width: 960px) {
+      .brand-sub { display: none; }
+      .kpi-pill { min-width: 92px; padding: 3px 7px; }
+      .kpi-value { font-size: 13px; }
+      .workspace {
+        grid-template-columns: 1.2fr 1fr;
+        gap: 8px;
+        padding: 8px;
+      }
+      .icon-btn span.btn-label { display: none; }
+    }
+
+    /* Mobile Landscape (e.g. 844x390) */
+    @media (max-height: 460px) and (orientation: landscape) {
+      .ledger-header { padding: 4px 10px; gap: 6px; }
+      .brand-seal { width: 26px; height: 26px; }
+      .brand-title { font-size: 13px; }
+      .kpi-pill { padding: 2px 7px; min-width: 84px; }
+      .kpi-label { font-size: 9px; }
+      .kpi-value { font-size: 12px; }
+      .workspace { padding: 6px 8px; gap: 6px; }
+      .charts-row { min-height: 82px; flex: 0.62; }
+      .controls-card { padding: 6px 8px; gap: 6px; }
+      .policy-block { padding: 6px 8px; }
+      .advance-card { padding: 5px 8px; }
+      .primary-cta, .auto-btn { min-height: 36px; font-size: 14px; }
+      .overlay { padding: 8px; }
+      .title-card { padding: 12px 16px; max-width: 480px; }
+      .title-seal { width: 46px; height: 46px; margin-bottom: 4px; }
+      .title-eyebrow { font-size: 10px; margin-bottom: 2px; }
+      .title-heading { font-size: 22px; margin-bottom: 4px; }
+      .title-desc { font-size: 12.5px; line-height: 1.3; margin-bottom: 8px; }
+      .title-pills { gap: 4px; margin-bottom: 10px; }
+      .title-pill { font-size: 11px; padding: 2px 8px; }
+      #tutorial-popover { padding: 5px 10px; gap: 8px; }
+      .tut-hint { display: none; }
+      .tut-body { font-size: 12px; }
+    }
+
+    /* Mobile Portrait (e.g. 390x844) */
+    @media (max-width: 680px) and (orientation: portrait) {
+      .ledger-header {
+        flex-wrap: wrap;
+        padding: 8px 10px 8px 52px; /* clear top-left host Play menu */
+        gap: 6px;
+      }
+      .brand-group {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .brand-seal {
+        width: 28px;
+        height: 28px;
+      }
+      .brand-title {
+        font-size: 14px;
+      }
+      .header-actions {
+        flex: 0 0 auto;
+        gap: 4px;
+      }
+      .icon-btn {
+        padding: 4px 8px;
+        min-height: 36px;
+        min-width: 36px;
+        justify-content: center;
+      }
+      .kpi-strip {
+        order: 3;
+        flex: 0 0 100%;
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 5px;
+      }
+      .kpi-pill {
+        min-width: 0;
+        padding: 4px 8px;
+      }
+      .kpi-value {
+        font-size: 13px;
+      }
+      .workspace {
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        padding: 8px;
+        gap: 8px;
+      }
+      .left-col {
+        flex: none;
+      }
+      .map-card {
+        height: 46dvh;
+        min-height: 360px;
+        flex: none;
+      }
+      .map-legend span:last-child {
+        display: none;
+      }
+      .charts-row {
+        height: 122px;
+        flex: none;
+      }
+      .right-col {
+        flex: none;
+      }
+      .controls-card {
+        overflow-y: visible;
+      }
+      .advance-card {
+        position: sticky;
+        bottom: 0;
+        z-index: 15;
+      }
+      .primary-cta, .auto-btn, .seg-btn, .switch-btn, .emergency-btn {
+        min-height: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 1. Header Bar -->
+    <header class="ledger-header">
+      <div class="brand-group">
+        <img src="assets/sprites/gold_emblem.png" alt="Mali Royal Treasury Seal" class="brand-seal">
+        <div class="brand-text">
+          <div class="brand-title">Gold &amp; Salt Ledger</div>
+          <div class="brand-sub">1385 Mali Empire · Chief Treasury Warden</div>
+        </div>
+      </div>
+
+      <div class="kpi-strip" id="header-kpis">
+        <div class="kpi-pill">
+          <div class="kpi-label">
+            <span class="term-link" data-term="bullion">Bullion</span>
+          </div>
+          <div class="kpi-value gold mono" id="kpi-bullion">1,200 M</div>
+        </div>
+
+        <div class="kpi-pill">
+          <div class="kpi-label">
+            <span class="term-link" data-term="inflation">Inflation</span>
+            <span id="kpi-inflation-zone" class="mono">SAFE</span>
+          </div>
+          <div class="kpi-value safe mono" id="kpi-inflation">4.0%</div>
+          <div class="inflation-bar-track">
+            <div class="inflation-bar-fill" id="inflation-bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="kpi-pill">
+          <div class="kpi-label">
+            <span>Cycle / Season</span>
+          </div>
+          <div class="kpi-value mono" id="kpi-cycle">C1/18 · Yr 1</div>
+        </div>
+
+        <div class="kpi-pill">
+          <div class="kpi-label">
+            <span class="term-link" data-term="hajj">Hajj Diplomacy</span>
+          </div>
+          <div class="kpi-value mono" id="kpi-hajj">In 5 · 58/100</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="icon-btn" id="btn-glossary" title="Open Economic Glossary (G)">
+          📖 <span class="btn-label">Glossary</span>
+        </button>
+        <button class="icon-btn" id="btn-help" title="Replay Tutorial">
+          ? <span class="btn-label">Guide</span>
+        </button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)">
+          ♪ <span class="btn-label">Sound</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Docked Non-Overlapping Interactive Tutorial Banner -->
+    <div id="tutorial-popover" class="hidden">
+      <div class="tut-content">
+        <div class="tut-top">
+          <span class="tut-step-tag" id="tut-step-tag">STEP 1 OF 4</span>
+          <h3 class="tut-title" id="tut-title">Welcome!</h3>
+        </div>
+        <p class="tut-body" id="tut-body"></p>
+        <p class="tut-hint" id="tut-hint"></p>
+      </div>
+      <div class="tut-actions">
+        <button class="secondary-btn" id="tut-skip-btn" style="padding:4px 10px;min-height:36px;font-size:12px;">Skip</button>
+        <button class="secondary-btn" id="tut-prev-btn" style="padding:4px 10px;min-height:36px;font-size:13px;">Back</button>
+        <button class="primary-cta" id="tut-next-btn" style="flex:0 1 auto;padding:0 14px;min-height:36px;font-size:14px;">Next →</button>
+      </div>
+    </div>
+
+    <!-- 2. Main Dashboard Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Interactive Caravan Flow Map + Live Charts -->
+      <section class="left-col">
+        <div class="card map-card" id="map-panel">
+          <div class="map-header-strip">
+            <div class="map-legend">
+              <span><i class="legend-dot" style="background:#2E7D6B"></i>Salt Route</span>
+              <span><i class="legend-dot" style="background:#C89B3C"></i>Gold Route</span>
+              <span>Tap a city to inspect</span>
+            </div>
+            <div class="map-status-pill" id="map-status-pill">
+              Clear Skies · 24 Caravans
+            </div>
+          </div>
+          <canvas id="map-canvas"></canvas>
+
+          <div class="hub-callout hidden" id="hub-callout">
+            <div class="hub-callout-top">
+              <span class="hub-callout-title" id="hub-callout-name">Timbuktu</span>
+              <button class="hub-close-btn" id="hub-close-btn" aria-label="Close">×</button>
+            </div>
+            <div id="hub-callout-sub" style="font-size:11px;color:#8C6214;font-weight:700;"></div>
+            <div class="hub-stocks mono" id="hub-callout-stocks"></div>
+            <div id="hub-callout-desc" style="margin-bottom:4px;"></div>
+            <div id="hub-callout-fact" style="font-size:11px;color:#2E7D6B;font-weight:700;"></div>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="card chart-card">
+            <div class="chart-title-row">
+              <span><span class="term-link" data-term="inflation">Inflation Rate</span> (%)</span>
+              <span class="mono" id="chart-inflation-now" style="color:#2E7D6B;">4.0%</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="chart-inflation"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="chart-title-row">
+              <span><span class="term-link" data-term="ratio">Gold : Salt Ratio</span></span>
+              <span class="mono" id="chart-ratio-now" style="color:#8C6214;">1.00 : 1</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="chart-ratio"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Market & Policy Controls + Turn Advance -->
+      <section class="right-col">
+        <div class="card controls-card" id="controls-panel">
+          <!-- Gold-to-Salt Exchange Policy -->
+          <div class="policy-block">
+            <div class="policy-header">
+              <div class="policy-title">
+                ⚖️ <span class="term-link" data-term="ratio">Gold-to-Salt Exchange</span>
+              </div>
+              <div class="policy-badge mono" id="badge-ratio">1.00 : 1</div>
+            </div>
+            <p class="policy-desc" id="desc-exchange">
+              Keep gold dust and Taghaza rock salt balanced near 1.00 : 1.
+            </p>
+            <div class="seg-group">
+              <button class="seg-btn" data-exchange="conserve_gold">Conserve Gold</button>
+              <button class="seg-btn active" data-exchange="balanced">Balanced 1:1</button>
+              <button class="seg-btn" data-exchange="subsidize_salt">Subsidize Salt</button>
+            </div>
+          </div>
+
+          <!-- Oasis Toll Tariff -->
+          <div class="policy-block">
+            <div class="policy-header">
+              <div class="policy-title">
+                🏛️ <span class="term-link" data-term="tariff">Oasis Toll Tariff</span>
+              </div>
+              <div class="policy-badge mono" id="badge-tariff">8%</div>
+            </div>
+            <div class="slider-row">
+              <span class="mono" style="font-size:11px;">2%</span>
+              <input type="range" id="tariff-slider" min="2" max="25" step="1" value="8">
+              <span class="mono" style="font-size:11px;">25%</span>
+            </div>
+            <div class="tariff-preview mono">
+              <span id="tariff-rev-preview">Est. Revenue: +107M</span>
+              <span id="tariff-vol-preview">Caravans: 24/cycle</span>
+            </div>
+          </div>
+
+          <!-- Gradual Release Strategy -->
+          <div class="policy-block">
+            <div class="policy-header">
+              <div class="policy-title">
+                🐫 <span class="term-link" data-term="gradual_release">Gradual Release</span> (Hajj)
+              </div>
+              <button class="switch-btn off" id="btn-gradual-toggle">OFF</button>
+            </div>
+            <div class="toggle-row">
+              <span style="font-size:12px;color:#5C432D;">Gold per cycle:</span>
+              <div class="drip-chips">
+                <button class="chip-btn" data-rate="60">60M</button>
+                <button class="chip-btn active" data-rate="90">90M</button>
+                <button class="chip-btn" data-rate="120">120M</button>
+              </div>
+            </div>
+            <div class="hajj-progress-wrap">
+              <div class="hajj-progress-labels mono">
+                <span id="hajj-fund-label">Hajj Fund: 0 / 450 M</span>
+                <span id="hajj-cycles-label">Due Cycle 6</span>
+              </div>
+              <div class="hajj-track">
+                <div class="hajj-fill" id="hajj-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Emergency Reserve Spending -->
+          <div class="policy-block">
+            <div class="policy-header">
+              <div class="policy-title">
+                🌪️ <span class="term-link" data-term="sandstorm">Emergency Reserves</span>
+              </div>
+              <div class="policy-badge mono" id="badge-storm-status">CLEAR</div>
+            </div>
+            <button class="emergency-btn" id="btn-emergency" disabled>
+              All Saharan Routes Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Turn Control Footer -->
+        <div class="card advance-card" id="advance-bar">
+          <div class="advance-row">
+            <button class="primary-cta" id="btn-advance">
+              Advance Trade Cycle →
+            </button>
+            <button class="auto-btn" id="btn-auto" title="Toggle automatic cycle progression">
+              AUTO: OFF
+            </button>
+          </div>
+          <div class="cycle-ticker" id="cycle-ticker">
+            Caravans are loaded at Taghaza and Bambuk. Set your policies and advance Cycle 1.
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Title Screen Overlay (over live animated caravan map) -->
+  <div class="overlay" id="title-overlay">
+    <div class="modal-card title-card">
+      <img src="assets/sprites/gold_emblem.png" alt="Gold &amp; Salt Ledger Seal" class="title-seal">
+      <div class="title-eyebrow">1385 Mali Empire · Market Economy Simulation</div>
+      <h1 class="title-heading">Gold &amp; Salt Ledger</h1>
+      <p class="title-desc">
+        Step into the robes of the Mansa’s <strong>Chief Treasury Warden</strong>. Regulate Taghaza rock salt and Bambuk gold dust across Saharan caravan hubs—and master inflation before the Annual Hajj Pilgrimage!
+      </p>
+      <div class="title-pills">
+        <span class="title-pill">⚖️ Gold-to-Salt Ratios</span>
+        <span class="title-pill">🏛️ Oasis Toll Tariffs</span>
+        <span class="title-pill">🐫 Gradual Release</span>
+        <span class="title-pill">🌪️ Sandstorm Relief</span>
+      </div>
+      <div class="title-btn-row">
+        <button class="primary-cta" id="btn-start-game" style="max-width:260px;">
+          Begin Stewardship
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-Time Concept Explanation Modal -->
+  <div class="overlay hidden" id="concept-overlay">
+    <div class="modal-card">
+      <div class="modal-badge" id="concept-badge">New Concept</div>
+      <h2 class="modal-title" id="concept-title">Concept Title</h2>
+      <p class="modal-body" id="concept-body"></p>
+      <div class="modal-tip-box" id="concept-tip"></div>
+      <div class="modal-rw-box" id="concept-rw"></div>
+      <div class="modal-actions">
+        <button class="secondary-btn" id="concept-dismiss-btn">Later</button>
+        <button class="primary-cta" id="concept-action-btn" style="flex:0 1 auto;padding:0 18px;">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glossary Modal -->
+  <div class="overlay hidden" id="glossary-overlay">
+    <div class="modal-card" style="max-width:580px;">
+      <div class="hub-callout-top">
+        <div>
+          <div class="modal-badge">K–12 Economic Vocabulary</div>
+          <h2 class="modal-title" style="margin-bottom:2px;">Warden’s Plain-English Glossary</h2>
+        </div>
+        <button class="hub-close-btn" id="glossary-close-btn" style="font-size:24px;">×</button>
+      </div>
+      <div class="glossary-grid" id="glossary-list"></div>
+      <div class="modal-actions">
+        <button class="primary-cta" id="glossary-done-btn" style="flex:0 1 auto;padding:0 20px;">Back to Ledger</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End-of-Term Debrief Modal -->
+  <div class="overlay hidden" id="gameover-overlay">
+    <div class="modal-card title-card">
+      <img src="assets/sprites/gold_emblem.png" alt="Treasury Seal" class="title-seal" style="width:72px;height:72px;">
+      <div class="title-eyebrow" id="gameover-eyebrow">Term Complete</div>
+      <h2 class="modal-title" id="gameover-title">Golden Age Secured!</h2>
+      <p class="modal-body" id="gameover-summary"></p>
+      <div class="debrief-stats mono" id="gameover-stats"></div>
+      <div class="modal-rw-box" id="gameover-lesson" style="text-align:left;">
+        <strong>Real-World Takeaway:</strong> Steady trade policies, emergency reserves, and gradual spending keep prices calm—both in 1385 Mali and in modern economies today!
+      </div>
+      <div class="title-btn-row">
+        <button class="primary-cta" id="btn-play-again" style="max-width:240px;">
+          Play New Term
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline Vocabulary Tooltip -->
+  <div id="term-tooltip" class="hidden">
+    <h4 id="tip-title"></h4>
+    <p id="tip-body"></p>
+    <div class="tip-rw" id="tip-rw"></div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

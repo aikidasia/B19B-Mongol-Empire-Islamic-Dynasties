@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Ming Beacon Relay</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f3e7ce;
+      --parchment-deep: #e4d2ad;
+      --ink: #1e2832;
+      --ink-muted: #465360;
+      --indigo: #23384d;
+      --vermilion: #c63b27;
+      --amber: #e28d26;
+      --gold: #c99738;
+      --jade: #2e7a5e;
+      --panel-bg: rgba(245, 236, 214, 0.94);
+      --panel-dark: rgba(24, 34, 46, 0.92);
+      --border-ink: rgba(35, 56, 77, 0.55);
+      --shadow: 0 8px 24px rgba(15, 22, 30, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b242d;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport UI overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .pointer-on {
+      pointer-events: auto;
+    }
+
+    /* TOP HUD */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease;
+    }
+    #hud-top.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 8px;
+      box-shadow: 0 4px 14px rgba(16, 24, 32, 0.22);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(4px);
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .hp-bar-wrap {
+      width: 92px;
+      height: 10px;
+      background: rgba(30, 40, 50, 0.16);
+      border: 1px solid var(--border-ink);
+      border-radius: 5px;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .hp-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--vermilion), var(--amber));
+      transition: width 0.25s ease;
+    }
+
+    .phase-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      border: 1.5px solid var(--border-ink);
+      background: #fbf1d8;
+      color: var(--ink);
+      box-shadow: 0 3px 10px rgba(16, 24, 32, 0.18);
+    }
+    .phase-pill.night {
+      background: var(--panel-dark);
+      color: #f6e7c4;
+      border-color: rgba(226, 141, 38, 0.65);
+    }
+
+    /* Wind Vane Compass */
+    #wind-plate {
+      padding: 5px 10px;
+      gap: 8px;
+    }
+    .compass-rose {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1.5px solid var(--indigo);
+      background: radial-gradient(circle, #fbf3df 58%, #e2cfa9 100%);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .compass-n {
+      position: absolute;
+      top: 1px;
+      font-size: 8px;
+      font-weight: 700;
+      color: var(--vermilion);
+      line-height: 1;
+    }
+    #wind-arrow {
+      width: 22px;
+      height: 22px;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .wind-strong {
+      color: var(--vermilion);
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-ink);
+      background: var(--panel-bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 3px 10px rgba(16, 24, 32, 0.18);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+    .icon-btn:hover {
+      background: #fbf3df;
+    }
+
+    /* MIDDLE AREA: Tutorial Banner & Toast (top-center below HUD bar) */
+    #hud-mid {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      margin-bottom: auto;
+    }
+
+    #tutorial-banner {
+      display: none;
+      max-width: 540px;
+      width: min(92vw, 540px);
+      background: var(--panel-dark);
+      color: #f8ecd2;
+      border: 1.5px solid var(--gold);
+      border-radius: 10px;
+      padding: 8px 14px;
+      box-shadow: var(--shadow);
+      text-align: left;
+    }
+    #tutorial-banner.visible {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tut-step {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .tut-text {
+      font-size: 15px;
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    #event-toast {
+      display: none;
+      background: rgba(30, 40, 50, 0.9);
+      color: #f9edd4;
+      border: 1px solid rgba(226, 141, 38, 0.7);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+    #event-toast.visible {
+      display: inline-block;
+    }
+
+    /* BOTTOM HUD: Signal Code Selector & Legend */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease;
+    }
+    #hud-bottom.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .code-bar {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: var(--shadow);
+      flex-wrap: wrap;
+    }
+    .code-bar-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--indigo);
+      padding-right: 4px;
+    }
+
+    .code-btn {
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-ink);
+      background: #f9f0da;
+      color: var(--ink);
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.14s ease;
+    }
+    .code-btn:hover {
+      background: #fff8e8;
+    }
+    .code-btn.active {
+      background: var(--indigo);
+      color: #fbf2dd;
+      border-color: var(--amber);
+      box-shadow: 0 0 0 2px rgba(226, 141, 38, 0.45);
+    }
+    .code-pips {
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+    }
+    .code-pip {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--vermilion);
+      display: inline-block;
+    }
+    .code-btn.active .code-pip {
+      background: #ffb443;
+    }
+    .code-label-main {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .code-label-sub {
+      font-size: 11px;
+      opacity: 0.8;
+      display: block;
+    }
+
+    .action-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* OVERLAYS: Title, Educational Modal, Legend, Game Over */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      background: rgba(18, 25, 34, 0.56);
+      backdrop-filter: blur(3px);
+      pointer-events: auto;
+    }
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    #title-overlay {
+      background: radial-gradient(circle at center, rgba(20, 28, 38, 0.25) 0%, rgba(16, 22, 30, 0.68) 100%);
+      backdrop-filter: blur(1px);
+    }
+
+    .parchment-card {
+      width: min(94vw, 520px);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #f7edd6 0%, #ead9b6 100%);
+      border: 2px solid var(--indigo);
+      border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(10, 15, 22, 0.55), inset 0 0 0 3px rgba(201, 151, 56, 0.35);
+      padding: 22px 24px;
+      color: var(--ink);
+      position: relative;
+    }
+
+    .card-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--vermilion);
+      margin-bottom: 4px;
+    }
+    .card-title {
+      font-size: clamp(26px, 5vw, 38px);
+      font-weight: 700;
+      line-height: 1.12;
+      margin: 0 0 10px 0;
+      color: var(--indigo);
+    }
+    .card-subtitle {
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin: 0 0 16px 0;
+    }
+
+    .seal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1.5px solid var(--vermilion);
+      color: var(--vermilion);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      background: rgba(198, 59, 39, 0.08);
+    }
+
+    .vocab-box {
+      background: rgba(35, 56, 77, 0.08);
+      border-left: 3.5px solid var(--indigo);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 12px;
+      margin: 12px 0;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .vocab-term {
+      font-weight: 700;
+      color: var(--indigo);
+    }
+
+    .realworld-box {
+      background: rgba(46, 122, 94, 0.1);
+      border-left: 3.5px solid var(--jade);
+      border-radius: 0 8px 8px 0;
+      padding: 9px 12px;
+      margin: 10px 0 16px 0;
+      font-size: 14px;
+      line-height: 1.4;
+      color: #1f4b3b;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin: 12px 0 16px 0;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 252, 244, 0.7);
+      border: 1px solid rgba(35, 56, 77, 0.25);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 20px;
+      border-radius: 9px;
+      border: 2px solid #8a2315;
+      background: linear-gradient(180deg, #d6462f 0%, #b5321e 100%);
+      color: #fff8eb;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(140, 35, 20, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .primary-btn:hover {
+      filter: brightness(1.06);
+    }
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px 0;
+    }
+    .stat-card {
+      background: rgba(255, 251, 240, 0.72);
+      border: 1px solid rgba(35, 56, 77, 0.25);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .stat-card .stat-value {
+      font-size: 22px;
+      color: var(--indigo);
+    }
+
+    /* Compact phone adjustments */
+    @media (max-width: 680px) {
+      #hud-top {
+        gap: 6px;
+      }
+      .hud-plate {
+        padding: 5px 8px;
+        gap: 7px;
+      }
+      .stat-value {
+        font-size: 15px;
+      }
+      .stat-label {
+        font-size: 10px;
+      }
+      .hp-bar-wrap {
+        width: 64px;
+      }
+      .code-bar {
+        width: 100%;
+        justify-content: space-between;
+        padding: 6px 8px;
+        gap: 5px;
+      }
+      .code-bar-title {
+        display: none;
+      }
+      .code-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 6px 6px;
+      }
+      .code-label-sub {
+        display: none;
+      }
+      .parchment-card {
+        padding: 18px 16px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      /* Landscape phone */
+      .hud-plate {
+        padding: 4px 8px;
+      }
+      .code-btn {
+        min-height: 38px;
+        padding: 4px 8px;
+      }
+      .code-label-sub {
+        display: none;
+      }
+      #tutorial-banner {
+        padding: 6px 12px;
+      }
+      .tut-text {
+        font-size: 13px;
+      }
+      .parchment-card {
+        padding: 12px 18px;
+      }
+      .card-title {
+        font-size: 22px;
+        margin-bottom: 6px;
+      }
+      .seal-badge {
+        margin-bottom: 8px;
+        font-size: 12px;
+      }
+      .card-subtitle {
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      .vocab-box, .realworld-box {
+        padding: 7px 10px;
+        margin: 8px 0 10px 0;
+        font-size: 13px;
+      }
+      .primary-btn {
+        min-height: 40px;
+        padding: 8px 16px;
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- TOP HUD -->
+    <div id="hud-top">
+      <div class="hud-group">
+        <div class="hud-plate pointer-on" aria-label="Garrison Integrity">
+          <div class="stat-block">
+            <span class="stat-label">Garrison</span>
+            <div class="hp-bar-wrap"><div id="hp-fill" class="hp-bar-fill"></div></div>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Wave</span>
+            <span id="hud-wave" class="stat-value">1</span>
+          </div>
+        </div>
+
+        <div id="phase-pill" class="phase-pill pointer-on" title="Daytime uses Smoke Plumes; Nighttime uses Fire Signals">
+          <span id="phase-icon">☀</span>
+          <span id="phase-text">Day · Smoke</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div id="wind-plate" class="hud-plate pointer-on" title="Wind Vane Compass — Strong daytime gusts drift smoke plumes">
+          <div class="compass-rose">
+            <span class="compass-n">N</span>
+            <svg id="wind-arrow" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3L16 14L12 11.5L8 14L12 3Z" fill="#c63b27" />
+              <path d="M12 21L9.5 14L12 15.5L14.5 14L12 21Z" fill="#23384d" />
+            </svg>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Wind Vane</span>
+            <span id="wind-text" class="stat-value" style="font-size:14px;">E · Calm</span>
+          </div>
+        </div>
+
+        <button id="btn-legend" class="icon-btn pointer-on" type="button" title="Signal Code Legend">Codes</button>
+        <button id="btn-mute" class="icon-btn pointer-on" type="button" title="Toggle Audio">Sound: On</button>
+      </div>
+    </div>
+
+    <!-- MIDDLE TUTORIAL / TOAST -->
+    <div id="hud-mid">
+      <div id="event-toast"></div>
+      <div id="tutorial-banner" class="pointer-on">
+        <div>
+          <div id="tut-step" class="tut-step">Step 1 of 3</div>
+          <div id="tut-text" class="tut-text">Select Signal Code 1 to match the Scout report.</div>
+        </div>
+        <button id="btn-skip-tut" class="icon-btn" type="button" style="min-height:36px;font-size:12px;">Skip</button>
+      </div>
+    </div>
+
+    <!-- BOTTOM HUD: SIGNAL CODE SELECTOR -->
+    <div id="hud-bottom">
+      <div class="code-bar pointer-on" role="group" aria-label="Signal Code Selector">
+        <span class="code-bar-title">Signal Code:</span>
+        <button class="code-btn active" data-code="1" type="button">
+          <span class="code-pips"><span class="code-pip"></span></span>
+          <span>
+            <span class="code-label-main">1 · Scout</span>
+            <span class="code-label-sub" id="code-sub-1">1 Plume</span>
+          </span>
+        </button>
+        <button class="code-btn" data-code="2" type="button">
+          <span class="code-pips"><span class="code-pip"></span><span class="code-pip"></span></span>
+          <span>
+            <span class="code-label-main">2 · Cavalry</span>
+            <span class="code-label-sub" id="code-sub-2">2 Plumes</span>
+          </span>
+        </button>
+        <button class="code-btn" data-code="3" type="button">
+          <span class="code-pips"><span class="code-pip"></span><span class="code-pip"></span><span class="code-pip"></span></span>
+          <span>
+            <span class="code-label-main">3 · Siege</span>
+            <span class="code-label-sub" id="code-sub-3">3 Plumes</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="action-cluster pointer-on">
+        <button id="btn-clear-links" class="icon-btn" type="button" title="Disconnect all watchtower relays to save firewood">Clear Relays</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay" class="modal-backdrop visible">
+    <div class="parchment-card">
+      <div class="card-kicker">Ming Northern Frontier · Signal Command</div>
+      <h1 class="card-title">Ming Beacon Relay</h1>
+      <div id="title-highscore" class="seal-badge">Best Record: 0 pts</div>
+      <p class="card-subtitle">
+        Serve as the Northern Pass Signal Commander. Wire multi-hop watchtower chains from outer mountain passes to the Beijing Garrison using daytime smoke plumes and nighttime fire codes.
+      </p>
+      <div class="vocab-box">
+        <span class="vocab-term">Mission Briefing:</span> Match the incoming threat's signal code, connect fueled watchtowers around mountain mist and shifting winds, and resupply from Harvest Tribute Caravans!
+      </div>
+      <button id="btn-start" class="primary-btn" type="button">Begin Command</button>
+    </div>
+  </div>
+
+  <!-- K-12 EDUCATIONAL EXPLANATION MODAL -->
+  <div id="edu-modal" class="modal-backdrop">
+    <div class="parchment-card">
+      <div id="edu-kicker" class="card-kicker">Frontier Field Guide</div>
+      <h2 id="edu-title" class="card-title" style="font-size:26px;">Signal Codes</h2>
+      <p id="edu-body" class="card-subtitle" style="color:var(--ink);margin-bottom:10px;"></p>
+      <div class="vocab-box">
+        <span id="edu-vocab-term" class="vocab-term">Key Term:</span>
+        <span id="edu-vocab-def"></span>
+      </div>
+      <div class="realworld-box">
+        <strong>Real-World Connection:</strong> <span id="edu-realworld"></span>
+      </div>
+      <button id="btn-edu-continue" class="primary-btn" type="button">Understood · Resume</button>
+    </div>
+  </div>
+
+  <!-- SIGNAL CODE LEGEND MODAL -->
+  <div id="legend-modal" class="modal-backdrop">
+    <div class="parchment-card">
+      <div class="card-kicker">Imperial Signal Standard</div>
+      <h2 class="card-title" style="font-size:26px;">Beacon Code Legend</h2>
+      <div class="legend-grid">
+        <div class="legend-row">
+          <strong>Code 1 · Small Scout</strong>
+          <span>☀ 1 Smoke Plume &nbsp;|&nbsp; ☾ 1 Fire Beacon</span>
+        </div>
+        <div class="legend-row">
+          <strong>Code 2 · Cavalry Raid</strong>
+          <span>☀ 2 Smoke Plumes &nbsp;|&nbsp; ☾ 2 Fire Beacons</span>
+        </div>
+        <div class="legend-row">
+          <strong>Code 3 · Major Siege</strong>
+          <span>☀ 3 Smoke Plumes &nbsp;|&nbsp; ☾ 3 Fire Beacons</span>
+        </div>
+      </div>
+      <div class="vocab-box">
+        <span class="vocab-term">Controls:</span> <span id="legend-controls-copy">Click &amp; drag (or tap two adjacent towers) to wire or remove a relay link. Tap a Harvest Caravan to resupply nearby firewood!</span>
+      </div>
+      <button id="btn-legend-close" class="primary-btn" type="button">Close Legend</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / SUMMARY MODAL -->
+  <div id="gameover-modal" class="modal-backdrop">
+    <div class="parchment-card">
+      <div class="card-kicker">Frontier Dispatch Report</div>
+      <h2 id="gameover-title" class="card-title" style="font-size:30px;">Frontier Watch Ended</h2>
+      <p id="gameover-rank" class="card-subtitle"></p>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Final Score</span>
+          <div id="go-score" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Best Score</span>
+          <div id="go-best" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Signals Delivered</span>
+          <div id="go-delivered" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Caravans Resupplied</span>
+          <div id="go-caravans" class="stat-value">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="primary-btn" type="button">Command Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

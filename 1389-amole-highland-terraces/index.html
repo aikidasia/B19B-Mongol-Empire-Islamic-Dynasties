@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Amole &amp; Highland Terraces</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f6ead4;
+      --parchment-deep: #ebd5b0;
+      --ochre: #c8862e;
+      --ochre-dark: #8c5218;
+      --emerald: #1f6b4a;
+      --emerald-light: #2d8a61;
+      --emerald-dark: #13442e;
+      --ink: #2b1d12;
+      --ink-muted: #5c432d;
+      --crimson: #a83228;
+      --gold: #e8b339;
+      --shadow: 0 6px 20px rgba(28, 16, 6, 0.35);
+      --border-frame: 2px solid #8c5218;
+      --font-display: 'Spectral', Georgia, serif;
+      --font-ui: 'VarelaRound', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1f2b1e;
+      font-family: var(--font-ui);
+      color: var(--ink);
+      user-select: none;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Parchment Panel Base */
+    .panel {
+      background: linear-gradient(180deg, #faf1df 0%, var(--parchment) 100%);
+      border: var(--border-frame);
+      border-radius: 12px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      color: var(--ink);
+    }
+
+    .btn {
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.2;
+      padding: 8px 14px;
+      min-height: 40px;
+      min-width: 44px;
+      border-radius: 9px;
+      border: 2px solid var(--ochre-dark);
+      background: linear-gradient(180deg, #f8e5c0 0%, #e5c285 100%);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, filter 0.12s ease;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, var(--emerald-light) 0%, var(--emerald) 100%);
+      border-color: var(--emerald-dark);
+      color: #fdf6e7;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #f5cb5c 0%, #d4932a 100%);
+      border-color: #7c4710;
+      color: #241407;
+    }
+
+    .btn-danger {
+      background: linear-gradient(180deg, #c9473c 0%, var(--crimson) 100%);
+      border-color: #6b1b15;
+      color: #fff6f0;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: radial-gradient(circle at center, rgba(24, 38, 25, 0.28) 0%, rgba(16, 22, 16, 0.56) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      max-height: calc(100dvh - 20px);
+      overflow-y: auto;
+      padding: 22px 24px;
+      text-align: center;
+      border-width: 3px;
+      background: linear-gradient(180deg, #fdf5e6 0%, #f1dfc0 100%);
+    }
+
+    .title-eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--emerald-dark);
+      background: rgba(31, 107, 74, 0.13);
+      border: 1px solid rgba(31, 107, 74, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .title-card h1 {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 42px);
+      margin: 0 0 8px 0;
+      line-height: 1.12;
+      color: #26160a;
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin: 0 0 18px 0;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .pillar {
+      background: rgba(255, 252, 245, 0.75);
+      border: 1px solid rgba(140, 82, 24, 0.35);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .pillar strong {
+      display: block;
+      font-size: 13px;
+      color: var(--emerald-dark);
+      margin-bottom: 2px;
+    }
+
+    .title-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .title-actions .btn-primary {
+      font-size: 17px;
+      padding: 12px 26px;
+      min-height: 48px;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 250, 240, 0.85);
+      border: 1px solid rgba(140, 82, 24, 0.35);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 13px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .stat-pill .label {
+      color: var(--ink-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .stat-pill .val {
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    .stat-pill.warn {
+      background: #fde8e4;
+      border-color: var(--crimson);
+      color: var(--crimson);
+    }
+
+    .stat-pill.good {
+      background: #e3f5ec;
+      border-color: var(--emerald);
+    }
+
+    /* Active Event Banner */
+    #event-banner {
+      align-self: center;
+      margin-top: 4px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(90deg, #1d573d, #277351);
+      color: #fff8e8;
+      border: 2px solid #e8b339;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      max-width: min(92vw, 600px);
+      text-align: center;
+    }
+
+    #event-banner.monsoon {
+      background: linear-gradient(90deg, #1f4766, #2b628c);
+      border-color: #9ed3f5;
+    }
+
+    #event-banner.jubilee {
+      background: linear-gradient(90deg, #9e5b12, #c8862e);
+      border-color: #ffe28a;
+    }
+
+    #event-banner.shortage {
+      background: linear-gradient(90deg, #8c261e, #b8372c);
+      border-color: #ffbeb8;
+    }
+
+    /* Middle Contextual Area (Inspector + Tutorial Card) */
+    #mid-area {
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      pointer-events: none;
+    }
+
+    #inspector-card {
+      width: min(350px, 92vw);
+      padding: 13px 15px;
+      pointer-events: auto;
+    }
+
+    #inspector-card h3 {
+      font-family: var(--font-display);
+      font-size: 19px;
+      margin: 0 0 4px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .inspector-meta {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-bottom: 10px;
+      line-height: 1.35;
+    }
+
+    .inspector-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .crop-choice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(140, 82, 24, 0.45);
+      background: rgba(255, 252, 244, 0.9);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      font-family: var(--font-ui);
+      color: var(--ink);
+    }
+
+    .crop-choice:hover:not(:disabled) {
+      border-color: var(--emerald);
+      background: #f0faf4;
+    }
+
+    .crop-choice.ideal {
+      border-color: var(--emerald);
+      background: #e9f8ef;
+    }
+
+    .crop-choice .crop-name {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .crop-choice .crop-desc {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--emerald);
+      color: #fff;
+    }
+
+    .badge.warn {
+      background: var(--ochre-dark);
+    }
+
+    /* Tutorial Guided Banner */
+    #tutorial-card {
+      width: min(390px, 94vw);
+      padding: 14px 16px;
+      border: 2.5px solid var(--emerald);
+      background: linear-gradient(180deg, #fffaf0 0%, #f5e6c8 100%);
+      pointer-events: auto;
+      margin-left: auto;
+    }
+
+    .tut-step {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--emerald-dark);
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    #tutorial-card h4 {
+      font-family: var(--font-display);
+      font-size: 18px;
+      margin: 0 0 6px 0;
+    }
+
+    #tutorial-card p {
+      font-size: 13.5px;
+      line-height: 1.42;
+      margin: 0 0 11px 0;
+      color: var(--ink);
+    }
+
+    .tut-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Bottom Action Dock */
+    #bottom-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .dock-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+    }
+
+    /* Modal Backdrop */
+    #modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(20, 14, 8, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-box {
+      width: min(560px, 95vw);
+      max-height: min(84dvh, 660px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-width: 3px;
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      background: linear-gradient(180deg, #e8cfa1 0%, #dfc08a 100%);
+      border-bottom: 2px solid var(--ochre-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-header h2 {
+      font-family: var(--font-display);
+      font-size: 22px;
+      margin: 0;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      font-size: 14.5px;
+      line-height: 1.5;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid rgba(140, 82, 24, 0.3);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: rgba(235, 213, 176, 0.45);
+    }
+
+    .vocab-callout {
+      background: rgba(31, 107, 74, 0.1);
+      border-left: 4px solid var(--emerald);
+      padding: 9px 12px;
+      border-radius: 0 8px 8px 0;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+
+    .ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+
+    .ledger-table th, .ledger-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(140, 82, 24, 0.25);
+      text-align: left;
+    }
+
+    .ledger-table th {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .ledger-pos { color: var(--emerald-dark); font-weight: 700; }
+    .ledger-neg { color: var(--crimson); font-weight: 700; }
+
+    .glossary-item {
+      padding: 10px 12px;
+      background: rgba(255, 252, 245, 0.8);
+      border: 1px solid rgba(140, 82, 24, 0.3);
+      border-radius: 9px;
+      margin-bottom: 9px;
+    }
+
+    .glossary-item strong {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--emerald-dark);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .glossary-item .real-world {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 12px;
+      background: rgba(43, 29, 18, 0.15);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(140, 82, 24, 0.4);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--emerald), #42ab78);
+      transition: width 0.25s ease;
+    }
+
+    .progress-fill.warn {
+      background: linear-gradient(90deg, #c9473c, #e88439);
+    }
+
+    /* Compact Landscape Phone Refinements (e.g. 844x390) */
+    @media (max-height: 500px) {
+      #ui-layer {
+        padding: 6px 8px;
+      }
+      .title-card {
+        max-width: 620px;
+        padding: 12px 16px;
+      }
+      .title-eyebrow {
+        margin-bottom: 5px;
+        padding: 2px 10px;
+        font-size: 11px;
+      }
+      .title-card h1 {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .title-sub {
+        font-size: 12.5px;
+        line-height: 1.3;
+        margin-bottom: 10px;
+      }
+      .title-pillars {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .pillar {
+        padding: 6px 8px;
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      .pillar strong {
+        font-size: 12px;
+      }
+      .title-actions .btn-primary {
+        font-size: 15px;
+        padding: 8px 20px;
+        min-height: 40px;
+      }
+      #top-hud {
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      .hud-group {
+        padding: 4px 6px;
+        gap: 4px;
+        flex-wrap: nowrap;
+      }
+      .stat-pill {
+        padding: 2px 6px;
+        font-size: 11.5px;
+      }
+      .stat-pill .label {
+        font-size: 10px;
+      }
+      .stat-pill .val {
+        font-size: 12px;
+      }
+      #mid-area {
+        padding: 4px 0;
+      }
+      #tutorial-card {
+        width: min(330px, 46vw);
+        padding: 9px 11px;
+      }
+      #tutorial-card h4 {
+        font-size: 15px;
+        margin-bottom: 3px;
+      }
+      #tutorial-card p {
+        font-size: 12px;
+        line-height: 1.3;
+        margin-bottom: 7px;
+      }
+      #bottom-hud {
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      .dock-group {
+        padding: 4px 6px;
+        gap: 4px;
+        flex-wrap: nowrap;
+      }
+      .btn {
+        font-size: 12px;
+        padding: 5px 8px;
+        min-height: 36px;
+        min-width: 36px;
+      }
+    }
+
+    /* Mobile Portrait / Narrow Responsive Refinements (e.g. 390x844) */
+    @media (max-width: 720px) and (min-height: 501px) {
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+      .hud-group {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .stat-pill {
+        padding: 3px 7px;
+        font-size: 12px;
+      }
+      .dock-group {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .btn {
+        font-size: 12.5px;
+        padding: 6px 9px;
+        min-height: 44px;
+      }
+      #mid-area {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-end;
+      }
+      #inspector-card, #tutorial-card {
+        width: 100%;
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Title Screen Overlay (over live animated Highland Plateau) -->
+  <div id="title-overlay">
+    <div class="panel title-card">
+      <div class="title-eyebrow">Ethiopian Highland Logistics Simulation</div>
+      <h1>Amole &amp; Highland Terraces</h1>
+      <p class="title-sub">
+        Step into the role of a Highland Province Steward. Balance terraced crops across elevation zones,
+        collect salt-bar (<em>amole</em>) caravan tolls, preserve rock-hewn monastic archives, and guide your settlement through monsoon seasons.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar">
+          <strong>Elevation Farming</strong>
+          Match Coffee, Teff, and Barley to valley, mid-terrace, and high plateau microclimates.
+        </div>
+        <div class="pillar">
+          <strong>Amole &amp; Caravans</strong>
+          Set fair highland pass tolls, trade surplus harvests, and balance your provincial ledger.
+        </div>
+        <div class="pillar">
+          <strong>Monastic Archives</strong>
+          Preserve manuscripts to unlock monsoon forecasts, market trends, and reserve planning.
+        </div>
+      </div>
+      <div class="title-actions">
+        <button id="btn-start-game" class="btn btn-primary" disabled>Loading Highland Map...</button>
+        <button id="btn-continue-game" class="btn btn-gold hidden">Continue Saved Province</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="ui-layer" class="hidden">
+    <div>
+      <div id="top-hud">
+        <div class="panel hud-group interactive" id="hud-resources">
+          <div class="stat-pill" id="stat-amole" title="Amole Salt-Bar Currency">
+            <span class="label">Amole</span>
+            <span class="val" id="val-amole">60</span>
+          </div>
+          <div class="stat-pill" id="stat-granary" title="Granary Food Reserves">
+            <span class="label">Granary</span>
+            <span class="val" id="val-granary">85/120</span>
+          </div>
+          <div class="stat-pill" id="stat-stability" title="Province Stability">
+            <span class="label">Stability</span>
+            <span class="val" id="val-stability">82%</span>
+          </div>
+          <div class="stat-pill" id="stat-crops" title="Harvested Surplus Crops">
+            <span class="label">Surplus</span>
+            <span class="val" id="val-surplus">0</span>
+          </div>
+        </div>
+
+        <div class="panel hud-group interactive" id="hud-calendar">
+          <div class="stat-pill good" id="stat-season">
+            <span class="label" id="val-year">Yr 1/3</span>
+            <span class="val" id="val-season">Bega (Dry)</span>
+          </div>
+          <div class="stat-pill" id="stat-forecast">
+            <span class="label">Forecast</span>
+            <span class="val" id="val-forecast">Archive Lv.1</span>
+          </div>
+          <div class="stat-pill" id="stat-score">
+            <span class="label">Score</span>
+            <span class="val" id="val-score">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="event-banner" class="hidden interactive"></div>
+    </div>
+
+    <div id="mid-area">
+      <div id="inspector-card" class="panel hidden"></div>
+      <div id="tutorial-card" class="panel hidden"></div>
+    </div>
+
+    <div id="bottom-hud">
+      <div class="panel dock-group interactive">
+        <button id="btn-harvest-all" class="btn btn-primary">Harvest Ready (<span id="val-ready-count">0</span>)</button>
+        <button id="btn-market" class="btn btn-gold">Trade &amp; Tolls</button>
+        <button id="btn-granary" class="btn">Granary</button>
+        <button id="btn-ledger" class="btn">Ledger</button>
+        <button id="btn-glossary" class="btn">Glossary</button>
+      </div>
+
+      <div class="panel dock-group interactive">
+        <button id="btn-speed" class="btn" title="Toggle Simulation Speed">1x</button>
+        <button id="btn-pause" class="btn" title="Pause / Resume">Pause</button>
+        <button id="btn-mute" class="btn" title="Toggle Sound">Sound: On</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Backdrop (Concept Wizards, Ledger, Market, Granary, Glossary, Victory/Game Over) -->
+  <div id="modal-backdrop" class="hidden">
+    <div class="panel modal-box" id="modal-box">
+      <div class="modal-header">
+        <h2 id="modal-title">Title</h2>
+        <button id="modal-close" class="btn" aria-label="Close">Close</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

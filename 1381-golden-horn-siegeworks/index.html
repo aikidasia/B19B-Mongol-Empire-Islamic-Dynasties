@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Golden Horn Siegeworks — 1453 Constantinople Chain &amp; Land-Portage</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f4ead5;
+      --parchment-dark: #e6d5b3;
+      --parchment-card: rgba(247, 238, 220, 0.96);
+      --ink: #1e2a38;
+      --ink-muted: #4b5a6b;
+      --blueprint: #114b72;
+      --blueprint-bright: #1b88d6;
+      --blueprint-glow: #38c6ff;
+      --brass: #b88435;
+      --brass-light: #e5b762;
+      --safe: #1d8a5e;
+      --warn: #d48216;
+      --danger: #c4362c;
+      --border-ink: rgba(27, 56, 82, 0.28);
+      --shadow-card: 0 10px 30px rgba(13, 28, 44, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #102a3c;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(11, 35, 54, 0.42) 0%, rgba(8, 22, 36, 0.78) 100%);
+      pointer-events: auto;
+      transition: opacity 0.35s ease;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .title-card {
+      max-width: 600px;
+      width: 100%;
+      background: linear-gradient(165deg, rgba(248, 240, 222, 0.97), rgba(235, 220, 190, 0.97));
+      border: 3px solid var(--blueprint);
+      border-radius: 14px;
+      padding: 28px 30px 26px;
+      box-shadow: 0 20px 55px rgba(5, 16, 28, 0.55), inset 0 0 0 2px rgba(184, 132, 53, 0.45);
+      text-align: center;
+      position: relative;
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--blueprint);
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 1.08;
+      color: var(--ink);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .title-subtitle {
+      margin: 8px 0 18px;
+      font-size: clamp(15px, 2.2vw, 18px);
+      color: var(--ink-muted);
+      line-height: 1.38;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .pillar-chip {
+      background: rgba(17, 75, 114, 0.08);
+      border: 1px solid rgba(17, 75, 114, 0.25);
+      border-radius: 8px;
+      padding: 10px 8px;
+      font-size: 13px;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .pillar-chip strong {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--blueprint);
+      margin-bottom: 3px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 12px 28px;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 19px;
+      color: #ffffff;
+      background: linear-gradient(180deg, #1b78b8 0%, #114b72 100%);
+      border: 2px solid #0b334f;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(17, 75, 114, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 14px;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--ink);
+      background: var(--parchment);
+      border: 1.5px solid var(--blueprint);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #fff8ea;
+    }
+
+    .btn-secondary:active {
+      transform: translateY(1px);
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: linear-gradient(180deg, rgba(16, 40, 58, 0.92) 0%, rgba(16, 40, 58, 0.78) 100%);
+      border-bottom: 2px solid rgba(184, 132, 53, 0.65);
+      color: #f6eedc;
+      flex-wrap: wrap;
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .scenario-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .scenario-tab {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1.5px solid rgba(244, 234, 213, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4ead5;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .scenario-tab.active {
+      background: #1b78b8;
+      border-color: #79d4ff;
+      color: #ffffff;
+    }
+
+    .scenario-tab.completed {
+      border-color: #4be3a2;
+    }
+
+    .tab-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(184, 132, 53, 0.22);
+      border: 1px solid rgba(229, 183, 98, 0.6);
+      color: #ffe3a8;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      min-height: 36px;
+      min-width: 36px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(244, 234, 213, 0.35);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f6eedc;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Main Workspace Layer */
+    #workspace-layer {
+      flex: 1;
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 12px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Step-by-Step Checklist */
+    #checklist-card {
+      width: 248px;
+      background: var(--parchment-card);
+      border: 2px solid var(--blueprint);
+      border-radius: 10px;
+      padding: 11px 13px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .checklist-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--blueprint);
+      margin-bottom: 7px;
+      border-bottom: 1px solid var(--border-ink);
+      padding-bottom: 5px;
+    }
+
+    .checklist-items {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      font-size: 13px;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .checklist-item.done {
+      color: var(--safe);
+      font-weight: 700;
+    }
+
+    .check-box {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      border-radius: 4px;
+      border: 1.5px solid var(--blueprint);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      margin-top: 1px;
+      background: #fff;
+    }
+
+    .checklist-item.done .check-box {
+      background: var(--safe);
+      border-color: var(--safe);
+      color: #fff;
+    }
+
+    /* Drafting Workbench Panel (Right on Desktop, Bottom Sheet on Mobile) */
+    #workbench-panel {
+      width: 372px;
+      max-height: calc(100dvh - 86px);
+      background: var(--parchment-card);
+      border: 2px solid var(--blueprint);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.25s ease;
+    }
+
+    .workbench-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: linear-gradient(90deg, #114b72, #186291);
+      color: #ffffff;
+    }
+
+    .workbench-header h2 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.2;
+    }
+
+    .workbench-header small {
+      display: block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      opacity: 0.85;
+      letter-spacing: 0.06em;
+    }
+
+    .workbench-body {
+      padding: 9px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--blueprint);
+      margin-bottom: 4px;
+    }
+
+    .term-link {
+      border-bottom: 1.5px dashed var(--blueprint-bright);
+      color: var(--blueprint);
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .term-q {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--blueprint);
+      color: #fff;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    /* Formula Builder */
+    .formula-box {
+      background: rgba(17, 75, 114, 0.07);
+      border: 1.5px solid rgba(17, 75, 114, 0.28);
+      border-radius: 9px;
+      padding: 8px;
+    }
+
+    .formula-equation {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 6px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .formula-slot {
+      min-width: 66px;
+      min-height: 30px;
+      padding: 3px 8px;
+      border: 2px dashed var(--blueprint-bright);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.78);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11.5px;
+      color: var(--blueprint);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .formula-slot.drag-over {
+      background: rgba(56, 198, 255, 0.22);
+      border-color: var(--blueprint);
+      transform: scale(1.04);
+    }
+
+    .formula-slot.filled {
+      border-style: solid;
+      background: #114b72;
+      color: #ffffff;
+      border-color: #0b334f;
+    }
+
+    .formula-slot.correct {
+      background: var(--safe);
+      border-color: #126141;
+      color: #ffffff;
+    }
+
+    .formula-slot.wrong {
+      background: var(--danger);
+      border-color: #8f2119;
+      color: #ffffff;
+    }
+
+    .block-tray {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .math-block {
+      min-height: 30px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #fffdf7 0%, #eadbbf 100%);
+      border: 1.5px solid var(--brass);
+      color: var(--ink);
+      font-family: 'SpaceMono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: grab;
+      box-shadow: 0 2px 4px rgba(20, 30, 40, 0.14);
+      transition: transform 0.1s ease, box-shadow 0.12s ease;
+    }
+
+    .math-block:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(20, 30, 40, 0.2);
+    }
+
+    .math-block.used {
+      opacity: 0.42;
+      cursor: default;
+    }
+
+    .formula-status {
+      margin-top: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      min-height: 16px;
+    }
+
+    .formula-status.ok { color: var(--safe); }
+    .formula-status.hint { color: var(--warn); }
+
+    /* Sliders */
+    .slider-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-row {
+      background: rgba(255, 252, 245, 0.72);
+      border: 1px solid var(--border-ink);
+      border-radius: 8px;
+      padding: 6px 9px;
+    }
+
+    .slider-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      margin-bottom: 2px;
+      gap: 6px;
+    }
+
+    .slider-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--blueprint);
+      background: rgba(17, 75, 114, 0.1);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .slider-input {
+      width: 100%;
+      accent-color: var(--blueprint-bright);
+      cursor: pointer;
+      height: 18px;
+    }
+
+    /* Strain Gauge */
+    .telemetry-box {
+      background: #13283a;
+      color: #f4ead5;
+      border-radius: 9px;
+      padding: 8px 10px;
+      border: 1.5px solid #2b648c;
+    }
+
+    .strain-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      margin-bottom: 5px;
+    }
+
+    .strain-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .strain-fill {
+      height: 100%;
+      width: 40%;
+      border-radius: 999px;
+      background: var(--safe);
+      transition: width 0.18s ease, background 0.18s ease;
+    }
+
+    .telemetry-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+    }
+
+    .metric-cell {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 5px;
+      padding: 4px 6px;
+    }
+
+    .metric-cell span {
+      display: block;
+      font-size: 9.5px;
+      opacity: 0.72;
+    }
+
+    .workbench-footer {
+      display: flex;
+      gap: 8px;
+      padding: 8px 12px 10px;
+      border-top: 1px solid var(--border-ink);
+      background: rgba(235, 220, 190, 0.72);
+    }
+
+    .workbench-footer .btn-primary {
+      flex: 1;
+      min-height: 44px;
+      font-size: 16px;
+      padding: 8px 14px;
+    }
+
+    /* Mentor Dialogue / Tutorial Modal */
+    #mentor-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(8, 22, 36, 0.62);
+      pointer-events: auto;
+    }
+
+    #mentor-modal.hidden {
+      display: none;
+    }
+
+    .mentor-card {
+      max-width: 560px;
+      width: 100%;
+      background: var(--parchment);
+      border: 3px solid var(--blueprint);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 22px 50px rgba(5, 14, 24, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .mentor-top {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .mentor-avatar {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      border: 2.5px solid var(--brass);
+      background: #173a54;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .mentor-role {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--blueprint);
+    }
+
+    .mentor-title {
+      margin: 2px 0 0;
+      font-size: 21px;
+      line-height: 1.15;
+    }
+
+    .mentor-body {
+      font-size: 15px;
+      line-height: 1.48;
+      color: var(--ink);
+    }
+
+    .mentor-tip {
+      background: rgba(17, 75, 114, 0.09);
+      border-left: 4px solid var(--blueprint-bright);
+      border-radius: 0 8px 8px 0;
+      padding: 9px 12px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .mentor-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mentor-step-dots {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Contextual Tooltip Popover */
+    #tooltip-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(8, 22, 36, 0.45);
+      pointer-events: auto;
+    }
+
+    #tooltip-modal.hidden {
+      display: none;
+    }
+
+    .tooltip-card {
+      max-width: 440px;
+      width: 100%;
+      background: #fffaf0;
+      border: 2.5px solid var(--blueprint);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 18px 40px rgba(8, 22, 36, 0.45);
+    }
+
+    .tooltip-card h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      color: var(--blueprint);
+    }
+
+    .tooltip-card p {
+      margin: 0 0 10px;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .tooltip-analogy {
+      background: rgba(29, 138, 94, 0.1);
+      border-left: 3px solid var(--safe);
+      padding: 8px 10px;
+      border-radius: 0 6px 6px 0;
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+
+    /* Victory / Feedback Banner */
+    #result-banner {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 55;
+      max-width: 520px;
+      width: calc(100% - 28px);
+      background: linear-gradient(160deg, #10324b 0%, #0b2133 100%);
+      color: #f6eedc;
+      border: 2px solid var(--blueprint-glow);
+      border-radius: 12px;
+      padding: 14px 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(56, 198, 255, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      pointer-events: auto;
+    }
+
+    #result-banner.fail {
+      border-color: #f06a5c;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 22px rgba(240, 106, 92, 0.28);
+    }
+
+    #result-banner.hidden {
+      display: none;
+    }
+
+    .result-text h3 {
+      margin: 0 0 3px;
+      font-size: 17px;
+      color: #7ee0ff;
+    }
+
+    #result-banner.fail .result-text h3 {
+      color: #ff9c92;
+    }
+
+    .result-text p {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.35;
+      opacity: 0.94;
+    }
+
+    #mobile-toggle-btn {
+      display: none;
+    }
+
+    /* Responsive Phone & Narrow Editor Layout */
+    @media (max-width: 860px) {
+      #top-hud {
+        padding: 6px 10px;
+        gap: 6px;
+      }
+      .hud-title {
+        display: none;
+      }
+      #checklist-card {
+        display: none;
+      }
+      #workspace-layer {
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: stretch;
+        padding: 8px;
+      }
+      #workbench-panel {
+        width: 100%;
+        max-height: 54dvh;
+      }
+      #workbench-panel.collapsed .workbench-body,
+      #workbench-panel.collapsed .workbench-footer {
+        display: none;
+      }
+      #mobile-toggle-btn {
+        display: inline-flex;
+        min-height: 34px;
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+      .title-card {
+        padding: 18px 18px 16px;
+      }
+    }
+
+    /* Short Landscape Phone Viewport (e.g. 844x390) */
+    @media (max-height: 500px) {
+      #title-overlay {
+        padding: 10px;
+      }
+      .title-card {
+        max-width: 660px;
+        padding: 12px 18px;
+      }
+      .title-kicker {
+        font-size: 10.5px;
+        margin-bottom: 2px;
+      }
+      .title-heading {
+        font-size: 25px;
+      }
+      .title-subtitle {
+        margin: 4px 0 10px;
+        font-size: 13px;
+      }
+      .title-pillars {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .pillar-chip {
+        padding: 6px 8px;
+        font-size: 11.5px;
+      }
+      .btn-primary {
+        min-height: 40px;
+        padding: 7px 20px;
+        font-size: 16px;
+      }
+      .mentor-card {
+        padding: 12px 16px;
+        gap: 8px;
+      }
+      .mentor-avatar {
+        width: 58px;
+        height: 58px;
+      }
+      .mentor-title {
+        font-size: 18px;
+      }
+      .mentor-body {
+        font-size: 13.5px;
+        line-height: 1.35;
+      }
+      .mentor-tip {
+        padding: 6px 10px;
+        font-size: 12.5px;
+      }
+      #workspace-layer {
+        flex-direction: row;
+        justify-content: flex-end;
+        align-items: stretch;
+        padding: 6px;
+      }
+      #workbench-panel {
+        width: 345px;
+        max-height: calc(100dvh - 58px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <header id="top-hud" class="interactive" style="display: none;">
+      <div class="hud-brand">
+        <span class="hud-title">Golden Horn Siegeworks</span>
+        <div id="scenario-tabs" class="scenario-tabs"></div>
+      </div>
+      <div class="hud-actions">
+        <span id="hud-score" class="hud-pill">STAMPS: 0 / 3</span>
+        <button id="btn-mentor" class="icon-btn" type="button">Mentor</button>
+        <button id="btn-glossary" class="icon-btn" type="button">Terms</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX On</button>
+      </div>
+    </header>
+
+    <!-- Workspace Layer -->
+    <main id="workspace-layer" style="display: none;">
+      <!-- Step-by-Step Checklist -->
+      <aside id="checklist-card" class="interactive">
+        <div class="checklist-header">
+          <span>Engineering Checklist</span>
+          <span id="checklist-progress">0/3</span>
+        </div>
+        <ul id="checklist-items" class="checklist-items"></ul>
+      </aside>
+
+      <!-- Drafting Workbench Panel -->
+      <section id="workbench-panel" class="interactive">
+        <div class="workbench-header">
+          <div>
+            <small id="wb-kicker">CHALLENGE 1 OF 3</small>
+            <h2 id="wb-title">Golden Horn Iron Boom Chain</h2>
+          </div>
+          <button id="mobile-toggle-btn" class="icon-btn" type="button">Hide Panel</button>
+        </div>
+
+        <div class="workbench-body">
+          <!-- Step 1: Drag & Drop Formula Builder -->
+          <div>
+            <div class="section-label">
+              <span>1. Assemble Physics Formula</span>
+              <span id="formula-hint-tag">Drag or Tap Blocks</span>
+            </div>
+            <div class="formula-box">
+              <div id="formula-equation" class="formula-equation"></div>
+              <div id="block-tray" class="block-tray"></div>
+              <div id="formula-status" class="formula-status"></div>
+            </div>
+          </div>
+
+          <!-- Step 2: Fine-Tuned Sliders -->
+          <div>
+            <div class="section-label">
+              <span>2. Tune Engineering Sliders</span>
+              <span>Live Vector Feedback</span>
+            </div>
+            <div id="slider-list" class="slider-list"></div>
+          </div>
+
+          <!-- Live Strain Gauge -->
+          <div class="telemetry-box">
+            <div class="strain-header">
+              <span id="strain-label">STRUCTURAL STRAIN</span>
+              <span id="strain-pct">0%</span>
+            </div>
+            <div class="strain-track">
+              <div id="strain-fill" class="strain-fill"></div>
+            </div>
+            <div id="telemetry-metrics" class="telemetry-metrics"></div>
+          </div>
+        </div>
+
+        <div class="workbench-footer">
+          <button id="btn-reset" class="btn-secondary" type="button">Reset</button>
+          <button id="btn-run-test" class="btn-primary" type="button">Run Load Test</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">1453 Constantinople Engineering Simulation</div>
+      <h1 class="title-heading">Golden Horn Siegeworks</h1>
+      <p class="title-subtitle">
+        Step into the drafting tent as a Maritime &amp; Siege Systems Engineer. Master tension, friction, and buoyancy across three historic harbor challenges.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar-chip">
+          <strong>01 · BOOM CHAIN</strong>
+          Harbor tension &amp; catenary sag
+        </div>
+        <div class="pillar-chip">
+          <strong>02 · GALATA SLIPWAY</strong>
+          Incline friction &amp; winch pull
+        </div>
+        <div class="pillar-chip">
+          <strong>03 · PONTOON SPAN</strong>
+          Buoyancy &amp; bridge load share
+        </div>
+      </div>
+      <button id="btn-start-game" class="btn-primary" type="button">Begin Engineering</button>
+    </div>
+  </div>
+
+  <!-- Master Mentor NPC Modal (Tutorial & Concept Intro) -->
+  <div id="mentor-modal" class="hidden">
+    <div class="mentor-card">
+      <div class="mentor-top">
+        <img class="mentor-avatar" src="assets/sprites/mentor_portrait.png" alt="Master Engineer Mentor">
+        <div>
+          <div id="mentor-role" class="mentor-role">Master Engineer Orhan</div>
+          <h3 id="mentor-title" class="mentor-title">Welcome to the Drafting Table!</h3>
+        </div>
+      </div>
+      <div id="mentor-body" class="mentor-body"></div>
+      <div id="mentor-tip" class="mentor-tip"></div>
+      <div class="mentor-footer">
+        <span id="mentor-step-dots" class="mentor-step-dots"></span>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-mentor-skip" class="btn-secondary" type="button">Close</button>
+          <button id="btn-mentor-next" class="btn-primary" type="button" style="min-height:42px; font-size:15px; padding:8px 18px;">Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contextual Glossary Tooltip Modal -->
+  <div id="tooltip-modal" class="hidden">
+    <div class="tooltip-card">
+      <h3 id="tooltip-title">Engineering Term</h3>
+      <p id="tooltip-desc"></p>
+      <div id="tooltip-analogy" class="tooltip-analogy"></div>
+      <div style="text-align:right;">
+        <button id="btn-tooltip-close" class="btn-primary" type="button" style="min-height:40px; font-size:15px; padding:6px 18px;">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Result Banner -->
+  <div id="result-banner" class="hidden">
+    <div class="result-text">
+      <h3 id="result-title">Schematic Approved!</h3>
+      <p id="result-desc"></p>
+    </div>
+    <button id="btn-result-action" class="btn-primary" type="button" style="min-height:42px; font-size:15px; padding:8px 16px; white-space:nowrap;">Next Challenge</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
